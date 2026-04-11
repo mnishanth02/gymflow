@@ -2,14 +2,15 @@
 
 ## MODULE 2: TRAINER & STAFF MANAGEMENT
 
-**Purpose:** Manage personal trainers and gym staff — profiles, certifications, commissions, scheduling, performance tracking, and payroll basics.
+**Purpose:** Manage personal trainers and gym staff — role-linked profiles, certifications, commissions, scheduling, performance tracking, and payroll basics.
 
 ### M2.1 Trainer Profiles (P0)
 
 **What We're Building:**
+- Trainer profile linked to a single user account; the same account can also carry staff/manager roles
 - Trainer registration form (name, email, phone, specializations, certifications, experience, languages)
 - Document upload for certifications (PDF/image, stored in MinIO (S3-compatible storage))
-- Bank account / UPI details for settlements (encrypted in DB, decrypted only for payout)
+- Bank account / UPI details for trainer payouts when enabled (encrypted in DB, decrypted only for payout execution)
 - PAN number for tax compliance
 - Trainer public profile (visible to members for booking via PWA)
 - Profile photo upload
@@ -24,6 +25,8 @@ public class Trainer {
 
     @Column(nullable = false)
     private UUID gymId;
+
+    private UUID userId; // single account can hold trainer + staff/manager roles
 
     private String name;
     private String email;
@@ -74,12 +77,12 @@ public class Trainer {
 1. Personal details completed
 2. Profile photo uploaded
 3. At least one certification uploaded
-4. Bank details / UPI provided
+4. Bank details / UPI provided (required only when trainer payouts are enabled)
 5. Contract/agreement signed (digital signature)
 6. Admin verification completed
 
 - Document verification queue for admin/manager
-- Approval → Status set to ACTIVE + Welcome email/WhatsApp with login credentials
+- Approval → Status set to ACTIVE + access enabled on the linked user account (or invite sent if no account exists yet)
 - Rejection → Reason communicated, can re-submit documents
 - Trainer cannot conduct sessions until status = ACTIVE
 
@@ -123,7 +126,7 @@ public class CommissionRate {
 
 - Admin % + Trainer % must equal 100% (validated)
 - Changes apply to future sessions only (no retroactive changes)
-- Audit log of all commission changes
+- Append-only audit log of all commission changes
 - Trainer notified via WhatsApp/email on rate changes
 
 **Commission Calculation Engine (Corrected):**
@@ -160,13 +163,14 @@ net_to_gym       = admin_share
 ### M2.5 Basic Earnings View (P1)
 
 - Earnings dashboard for trainers:
-  - Pending → Verified (Awaiting Payout) → Settled
-- Session-wise breakdown with commission details
-- Monthly and lifetime totals
-- Payout history with settlement dates and references
-- Real-time earnings update after session completion
-- Filter by date range
-- Export to PDF/Excel
+  - Payout status: `PENDING` → `IN_TRANSIT` → `SETTLED` | `FAILED`
+  - Session-wise breakdown with commission details
+  - Monthly and lifetime totals
+  - Payout history with settlement dates and references
+  - Real-time earnings update after session completion
+  - Trainer share remains `PENDING` until a payout destination is verified, when external payouts are enabled
+  - Filter by date range
+  - Export to PDF/Excel
 
 ---
 
@@ -187,6 +191,7 @@ net_to_gym       = admin_share
 - Late arrival and early departure flagging
 - Overtime calculation based on configured rules
 - Exportable timesheet for payroll processing
+- Operational time clock remains a Phase 2 feature and is not required for Phase 1 session validation
 
 ---
 

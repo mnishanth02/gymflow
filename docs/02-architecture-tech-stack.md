@@ -38,7 +38,7 @@
 | **Forms** | React Hook Form + Zod | Performant forms with schema-based validation |
 | **Tables** | TanStack Table | Headless, type-safe, sortable/filterable data tables |
 | **Real-time** | Spring WebSocket (STOMP over SockJS) | WebSocket for live dashboard KPIs, occupancy counters. No vendor SDK — standard STOMP protocol |
-| **PWA** | Workbox (service worker) | Offline check-in fallback, push notifications, installable app |
+| **PWA** | Workbox (service worker) | Installable app, push notifications, and limited offline caching. Offline check-in remains an optional post-launch enhancement |
 | **Testing** | Vitest + React Testing Library + Playwright (E2E) | Fast unit + component + end-to-end testing |
 
 ### Backend
@@ -56,7 +56,7 @@
 | **Scheduling** | Spring Scheduler + ShedLock | Cron jobs: expiry checks, churn scoring, report generation. ShedLock prevents duplicate execution on multiple K8s pod replicas |
 | **PDF Generation** | Apache PDFBox | GST invoices, settlement reports, waiver PDFs |
 | **Excel/CSV** | Apache POI + OpenCSV | Bulk import/export, report generation |
-| **API Documentation** | SpringDoc OpenAPI 3.1 | Auto-generated Swagger UI from annotations |
+| **API Documentation** | OpenAPI 3.1 contract + SpringDoc | OpenAPI-first contract is the source of truth; SpringDoc serves Swagger UI and validates implementation alignment |
 | **Testing** | JUnit 5 + Mockito + Testcontainers | Unit + integration with real PostgreSQL in containers |
 
 ### Infrastructure (Cloud-Agnostic on AKS)
@@ -64,7 +64,7 @@
 | Concern | Technology | Notes |
 |---------|-----------|-------|
 | **Orchestration** | Kubernetes (Azure AKS) | Enterprise-standard container orchestration. AKS provides managed control plane; worker nodes are standard K8s |
-| **Database** | PostgreSQL (Azure Managed — Flexible Server) | Accessed via standard JDBC — portable to any PostgreSQL instance. RLS for multi-tenant, jsonb, full-text search (tsvector + GIN), Flyway migrations |
+| **Database** | PostgreSQL (Azure Managed — Flexible Server) | Accessed via standard JDBC — portable to any PostgreSQL instance. RLS for organization/location multi-tenancy, jsonb, full-text search (tsvector + GIN), Flyway migrations |
 | **Caching** | Redis (Bitnami Helm chart in K8s) | Standard Redis protocol — session cache, rate limiting, real-time occupancy counters, WebSocket pub/sub for multi-pod fanout |
 | **Messaging** | Apache Kafka (Strimzi operator, KRaft mode) | Event streaming for payment webhooks, notifications, commission calculations. Topics with consumer groups for fanout. Schema Registry for event evolution |
 | **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, gym occupancy push, real-time check-in feed. Redis pub/sub enables multi-pod WebSocket fanout |
@@ -88,7 +88,7 @@ All infrastructure services run locally via Docker Compose for instant developme
 
 | Concern | Service | Notes |
 |---------|---------|-------|
-| **Authentication** | WorkOS | Enterprise SSO, SAML, OIDC, RBAC, multi-tenant directory. Free up to 1M MAU |
+| **Authentication** | WorkOS | Phase 1 OIDC login and identity; Phase 3 adds SSO, SAML, and directory sync. App-owned role assignments and tenancy scope remain the source of truth. Free up to 1M MAU |
 | **Payments (India)** | Razorpay | UPI, cards, net banking, wallets, EMI, auto-debit mandates, Route for splits, GST invoicing |
 | **Payments (International)** | Stripe (Phase 3) | Cards, ACH, SEPA. Stripe Connect for franchise splits |
 | **Email** | SendGrid | Transactional + marketing emails, delivery tracking |
@@ -105,11 +105,22 @@ All infrastructure services run locally via Docker Compose for instant developme
 - **Versioning:** URL path versioning (`/api/v1/`, `/api/v2/`)
 - **Pagination:** Cursor-based (keyset pagination) for consistent performance
 - **Error Format:** RFC 7807 Problem Details (`application/problem+json`)
-- **Documentation:** OpenAPI 3.1 spec auto-generated from SpringDoc annotations
+- **Documentation:** OpenAPI 3.1 is the source-of-truth contract; SpringDoc/Swagger UI is generated from that contract or checked for conformance against it
 - **CORS:** Configured for frontend origin only
 - **Request Validation:** Jakarta Bean Validation annotations on DTOs
 - **Timestamps:** All timestamps stored as `Instant` (UTC) in PostgreSQL (`TIMESTAMP WITH TIME ZONE`). API responses include ISO 8601 with timezone. Client converts to gym's configured timezone for display.
 - **Idempotency:** Idempotency-Key header support for payment and mutation endpoints. **Storage:** `idempotency_keys` table (key TEXT UNIQUE, gym_id UUID, request_hash TEXT, response_body JSONB, status_code INT, created_at INSTANT, expires_at INSTANT). TTL: 24 hours. On duplicate key: return stored response. Scope: per-gym (same key in different gyms = different requests).
+
+### Identity & Tenancy Model
+
+- `UserAccount` is the single authenticated identity for every person in the system.
+- Roles are granted through scoped assignments, so one account can simultaneously be Owner + Trainer + Member if business rules allow it.
+- `organization_id` represents the business entity and supports:
+  - single-site gym (one organization, one location)
+  - multi-location owner (one organization, many locations)
+  - franchise model (franchisor organization linked to one or more franchisee organizations)
+- `gym_id` remains the physical location/site used for operational workflows such as check-in, staffing, and local reporting.
+- Tenant-scoped operational tables should store both `organization_id` and `gym_id`; franchise roll-up tables may also store `franchise_group_id` where aggregate reporting is explicitly permitted.
 
 ## Async Communication Design
 
@@ -224,16 +235,23 @@ PostgreSQL Row-Level Security (RLS) is the foundation of GymFlow's data isolatio
 ### Session Context Setup
 
 ```sql
--- Set gym context at the start of every request (Spring filter / interceptor)
-SET LOCAL app.current_gym_id = '{gym_uuid}';
+-- Set scope at the start of every request (Spring filter / interceptor)
+SET LOCAL app.allowed_organization_ids = '{org_uuid_1,org_uuid_2}';
+SET LOCAL app.allowed_gym_ids = '{gym_uuid_1,gym_uuid_2}';
+SET LOCAL app.current_gym_id = '{gym_uuid}'; -- nullable when UI is in "All Locations"
+SET LOCAL app.active_scope = 'location';     -- location | organization | franchise_rollup
 
--- RLS policy template (applied to every tenant table)
+-- Location-scoped RLS policy template
 CREATE POLICY tenant_isolation ON {table_name}
-    USING (gym_id = current_setting('app.current_gym_id')::UUID);
+    USING (gym_id = ANY (current_setting('app.allowed_gym_ids')::UUID[]));
 
 ALTER TABLE {table_name} ENABLE ROW LEVEL SECURITY;
 ALTER TABLE {table_name} FORCE ROW LEVEL SECURITY; -- Applies to table owner too
 ```
+
+- `allowed_*` session variables define the caller's authorized scope.
+- `current_gym_id` is the operator's active location context for default screens and drill-downs; it MUST NOT be the only RLS key or aggregate owner/franchise dashboards will break.
+- Aggregate owner and franchise views stay inside the same authorized scope by omitting the location filter or querying pre-aggregated organization/franchise reporting views.
 
 ### Spring Boot Integration
 
@@ -245,8 +263,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                      HttpServletResponse response,
                                      FilterChain chain) {
-        UUID gymId = extractGymIdFromJwt(request); // From WorkOS JWT claims
-        TenantContext.setCurrentGymId(gymId);
+        TenantScope scope = extractScopeFromJwt(request); // From WorkOS identity + app role assignments
+        TenantContext.setAllowedOrganizationIds(scope.organizationIds());
+        TenantContext.setAllowedGymIds(scope.gymIds());
+        TenantContext.setCurrentGymId(extractActiveGymFromRequest(request).orElse(null));
         chain.doFilter(request, response);
     }
 }
@@ -257,7 +277,7 @@ public class TenantConnectionInterceptor implements StatementInspector {
     @Override
     public String inspect(String sql) {
         // Alternatively, use @PostConstruct or connection pool hook
-        // to execute: SET LOCAL app.current_gym_id = ?
+        // to execute: SET LOCAL app.allowed_organization_ids / app.allowed_gym_ids / app.current_gym_id
         return sql;
     }
 }
@@ -265,7 +285,7 @@ public class TenantConnectionInterceptor implements StatementInspector {
 
 ### Super Admin Bypass
 
-Super Admin users need cross-tenant access. Two approaches:
+Super Admin users need platform-wide cross-tenant access. Gym Owners and franchisor/franchisee operators do **not** bypass RLS; they receive bounded `allowed_organization_ids` / `allowed_gym_ids` derived from their assignments. Two approaches:
 1. **Preferred:** Use a separate PostgreSQL role (`gymflow_admin`) that bypasses RLS via `BYPASSRLS` attribute
 2. **Alternative:** Set a special `app.is_super_admin = 'true'` session variable and add `OR current_setting('app.is_super_admin', true) = 'true'` to RLS policies
 
@@ -301,11 +321,14 @@ void shouldReturnMembersFromOwnGym() {
 
 ### Tables Requiring RLS
 
-Every table with `gym_id` must have RLS enabled. Tables without direct `gym_id` (e.g., `invoice_line_items`, `points_log`) must either:
-1. Add `gym_id` column (recommended — simpler RLS, no joins needed), OR
-2. Use a join-based RLS policy (complex, slower)
+Every operational table should carry direct tenant scope columns. Prefer:
+1. `organization_id` + `gym_id` on location-scoped tables
+2. `organization_id` on organization-scoped tables
+3. `franchise_group_id` only on explicit roll-up/reporting tables where franchise aggregation is allowed
 
-**Decision: All tables get direct `gym_id` column for RLS simplicity.**
+Tables without a direct scope key (e.g., `invoice_line_items`, `points_log`) should inherit the relevant scope column instead of relying on join-heavy RLS.
+
+**Decision: Operational tables store direct `organization_id` + `gym_id`; reporting tables store the narrowest direct scope key needed for simple, auditable RLS.**
 
 ---
 

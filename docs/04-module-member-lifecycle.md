@@ -16,11 +16,11 @@
 **What We're Building:**
 - Member registration form with validation (name, email, phone, age, gender, membership plan, expiry date, emergency contact, medical info)
 - Phone validation (10 digits, India format)
-- Profile view, editing, soft delete (archive), and hard delete
+- Profile view, editing, archive, and compliance-driven deletion/anonymization workflow
 - Profile photo upload (5MB limit, auto-resize 500×500). **Security:** MIME type validation (allowlist: JPEG, PNG, WebP only — reject SVG), re-encode image server-side to strip metadata/EXIF and prevent XSS, store in MinIO (S3) with `Content-Disposition: attachment`
-- Auto-assign to `gym_id` (multi-tenant scoping via PostgreSQL Row-Level Security)
-- Prevent duplicate email/phone within the same gym
-- Audit logging for each operation
+- Auto-assign to `organization_id` and `gym_id` (organization + location scoping via PostgreSQL Row-Level Security)
+- Prevent duplicate email/phone within the same location
+- Append-only audit logging for each operation
 - QR code token generation for check-in
 
 **Data Model:**
@@ -33,7 +33,10 @@ public class Member {
     private UUID id;
 
     @Column(nullable = false)
-    private UUID gymId;
+    private UUID organizationId;
+
+    @Column(nullable = false)
+    private UUID gymId; // physical location/site
 
     @Version
     private Long version; // Optimistic locking for concurrent updates
@@ -69,7 +72,9 @@ public class Member {
 
     private Instant createdAt;
     private Instant updatedAt;
-    private Instant deletedAt; // soft delete
+    private Instant archivedAt;
+    private Instant deletionRequestedAt;
+    private Instant anonymizedAt;
 }
 ```
 
@@ -80,12 +85,25 @@ public class Member {
 
 **Acceptance Criteria:**
 - [ ] All required fields validated on submit
-- [ ] Duplicate email/phone prevented within same gym with clear error message
+- [ ] Duplicate email/phone prevented within same location with clear error message
 - [ ] Profile photo uploads and auto-resizes to 500×500
-- [ ] Soft delete archives member; hard delete removes permanently (Manager+ only)
-- [ ] Every CRUD operation logged in audit trail
+- [ ] Archive is reversible; deletion request follows the retention/minimization workflow instead of routine hard delete
+- [ ] Every create/update/archive/delete-request operation logged in append-only audit trail
 - [ ] QR code token auto-generated on member creation
 - [ ] Performance: < 500ms for create/update operations
+
+**Deletion & Retention Rule:**
+
+Member deletion is a controlled compliance workflow, not a normal destructive admin action. After the retention/minimization process completes, the system keeps only the minimum data required for audit, compliance, and finance:
+
+| Minimum Retained Data | Why It Stays |
+|-----------------------|--------------|
+| `member_id`, `organization_id`, `gym_id` | Referential integrity for retained records |
+| Invoice/payment/tax document IDs, dates, amounts, statuses | Statutory financial retention |
+| Consent / waiver evidence IDs, versions, timestamps | Compliance and legal defense |
+| Deletion request + processed timestamps, reason code, actor IDs | Auditability |
+
+Delete or anonymize everything else: name, email, phone, date of birth, gender, profile photo, emergency contacts, medical data, tags, QR secret, notes, and routine check-in history.
 
 ---
 
@@ -161,13 +179,13 @@ public class Member {
 - Check-in history view (member and gym-wide)
 - Real-time gym occupancy counter (Redis counter + WebSocket STOMP push to dashboard)
 - Daily/weekly attendance reports
-- Offline check-in fallback (PWA service worker caches member status, syncs when online)
+- Offline check-in fallback (optional enhancement after Phase 1, if justified by pilot demand)
 
 **Acceptance Criteria:**
 - [ ] QR code check-in completes in < 2 seconds
 - [ ] Phone lookup returns result in < 500ms
 - [ ] Occupancy counter updates on dashboard within 2 seconds via WebSocket
-- [ ] Offline mode allows check-in with cached member data, sync on reconnect
+- [ ] Online QR and phone check-in flows fully cover Phase 1 launch scope; offline queueing can ship later
 - [ ] Check-in denied for EXPIRED/PAUSED/SUSPENDED members with clear reason displayed
 
 ---
@@ -224,12 +242,12 @@ public class Member {
   - View points, badges, leaderboard (Phase 2)
   - Submit feedback/complaints
 - Push notifications via service worker
-- Offline support for profile view and QR code display
+- Basic offline shell caching for profile view; offline QR display is a nice-to-have and not a Phase 1 exit criterion
 
 **Acceptance Criteria:**
 - [ ] PWA scores 90+ on Lighthouse
 - [ ] Installable on iOS and Android via browser prompt
-- [ ] QR code displays even when offline (cached)
+- [ ] QR code displays reliably online; offline display may ship after Phase 1
 - [ ] Invoice download as PDF
 - [ ] Push notification permission request on first login
 

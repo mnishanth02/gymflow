@@ -10,7 +10,7 @@
 | Data breaches | Critical | Low | AES-256 encryption, Cloudflare WAF, HashiCorp Vault, RLS isolation, K8s Network Policies, SOC 2 audit |
 | PostgreSQL scaling limits | Medium | Low | Read replicas for analytics, connection pooling (PgBouncer), query optimization |
 | K8s/infrastructure complexity | Medium | Medium | Helm charts for reproducibility, Terraform for infra-as-code, runbooks for common ops, Velero for cluster backup/restore |
-| Internet outage at gym | Medium | Medium | PWA offline mode for check-in, cached member data, sync on reconnect |
+| Internet outage at gym | Medium | Medium | Phase 1 is online-first: use phone-number lookup/manual override, hotspot backup, and outage SOPs. Re-evaluate offline check-in only after pilot demand proves it |
 | Single point of failure (solo dev) | High | Medium | Comprehensive documentation, IaC (reproducible infra), automated CI/CD |
 | Kafka operational overhead | Medium | Medium | Strimzi operator automates broker management, KRaft mode eliminates ZooKeeper, topic auto-creation disabled (explicit only), consumer lag monitoring via Prometheus |
 | Vault unseal/bootstrap failure | Medium | Low | Auto-unseal via Azure Key Vault, backup unseal keys in secure offline storage, Vault HA with Raft storage |
@@ -32,6 +32,7 @@
 | Support scaling | Medium | Medium | Self-serve knowledge base, WhatsApp FAQ bot, video tutorials |
 | Complex onboarding | Medium | Low | 30-min onboarding wizard, skip-and-return-later, contextual help |
 | GST/compliance changes | Low | Low | Quarterly compliance review, configurable tax engine, tax consultant on retainer |
+| Deletion/retention policy drift | High | Low | Append-only audit logs, documented anonymization rules, retain only minimum audit/compliance/financial data, verify via periodic compliance reviews |
 
 ---
 
@@ -59,6 +60,7 @@ Mindbody, Glofox (ABC Fitness), GymMaster, Zen Planner, PushPress, Wodify, EZFac
 - ✅ Group Classes + Waitlist (Phase 2) — matches all competitors
 - ✅ Digital Waivers (Phase 1b) — matches Wodify, EZFacility
 - ✅ Native Mobile App (Phase 3) — matches 10+ competitors
+- ✅ Public API + SSO/SAML (Phase 3) — matches enterprise expectations for larger chains and franchise groups
 - ✅ Workout Program Builder (Phase 3) — matches Trainerize, Exercise.com
 
 ### Competitive Gaps to Monitor

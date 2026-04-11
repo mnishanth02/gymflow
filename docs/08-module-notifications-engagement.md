@@ -2,13 +2,13 @@
 
 ## MODULE 5: NOTIFICATIONS & ENGAGEMENT
 
-**Purpose:** Drive member engagement, reduce churn (target: 30–40% reduction), and keep all users informed through timely multi-channel notifications.
+**Purpose:** Drive member engagement, reduce churn (target: 30–40% reduction), and keep all user accounts informed through timely multi-channel notifications.
 
 ### M5.1 SMS Notifications (P0)
 
 - SMS gateway: MSG91 (primary for India)
 - DLT registration for Indian SMS (mandatory compliance) — sender ID, template registration
-- Types: Booking Confirmation, Reminders (2hr before session), Payment Success, Expiry Reminders, Win-back
+- Types: Booking Confirmation, Reminders (2hr before session), Payment Succeeded, Refund Update, Expiry Reminders, Win-back
 - Delivery status tracking (sent, delivered, failed, DND)
 - Rate limiting (max 3 SMS/day per member for non-transactional)
 - Opt-out handling (STOP keyword)
@@ -21,7 +21,7 @@
 - Email service: SendGrid
 - HTML email templates with responsive design (MJML-based)
 - Calendar invites (.ics attachment) for bookings
-- Types: Welcome, Booking Confirmation, Payment Receipt, Expiry Reminder, Invoice, Settlement Summary
+- Types: Welcome, Booking Confirmation, Payment Receipt, Refund Update, Expiry Reminder, Invoice, Payout Settlement Summary
 - PDF invoice attachment for payment emails
 - Unsubscribe link in marketing emails (CAN-SPAM/GDPR compliant)
 - Bounce and complaint tracking
@@ -37,6 +37,7 @@ This is a **P0 channel for India** — WhatsApp has 500M+ users in India and is 
 - **Message Types:**
   - Booking confirmation with action buttons (Confirm / Cancel)
   - Payment receipt with invoice link
+  - Refund update with expected turnaround / completion status
   - Expiry reminders (30/14/7/3/0/+7 day schedule)
   - Session reminder (2 hours before PT session)
   - Win-back messages for churned members
@@ -54,10 +55,11 @@ This is a **P0 channel for India** — WhatsApp has 500M+ users in India and is 
 
 - Real-time via Spring WebSocket (STOMP push)
 - Notification bell with unread count badge
+- Notifications target one user account; the same account can receive different role-context views when it acts as member, trainer, staff, or manager.
 - Notification types by role:
-  - **Manager:** New member registered, payment received, session flagged, trainer no-show, system alerts, expiring memberships
-  - **Trainer:** New booking, session completed, earnings settled, member rating received
-  - **Member:** Booking confirmed/cancelled, points earned, badge unlocked, streak reminder, payment receipt
+  - **Manager:** New member registered, payment succeeded, session flagged, trainer no-show, system alerts, expiring memberships
+  - **Trainer:** New booking, session completed, payout in transit, payout settled, member rating received
+  - **Member:** Booking confirmed/cancelled, points earned, badge unlocked, streak reminder, payment receipt, refund update
 - Click to navigate to relevant page
 - Persist for 30 days
 - Mark-as-read (individual or all)
@@ -94,10 +96,10 @@ public class Notification {
     @Column(nullable = false)
     private UUID gymId;
 
-    private UUID recipientId;
+    private UUID recipientUserId;
 
     @Enumerated(EnumType.STRING)
-    private RecipientType recipientType; // MEMBER, TRAINER, STAFF
+    private RecipientRoleContext recipientRoleContext; // MEMBER, TRAINER, STAFF, MANAGER
 
     @Enumerated(EnumType.STRING)
     private NotificationChannel channel; // SMS, EMAIL, WHATSAPP, PUSH, IN_APP
@@ -128,7 +130,7 @@ public class Notification {
 
 | Action | Points |
 |--------|--------|
-| Every workout check-in | 10 pts |
+| Every workout visit | 10 pts |
 | 5 workouts in a week | 50 bonus pts |
 | Group class attendance | 15 pts |
 | PT session completed | 25 pts |
@@ -142,6 +144,7 @@ public class Notification {
 - Points awarded immediately after action (event-driven)
 - Points history log with reasons and references
 - No point expiry (configurable per gym)
+- Visit-based rewards remain a Phase 2 engagement feature; Phase 1 booking and attendance flows do not depend on offline check-in
 
 **Data Model:**
 ```java
@@ -213,7 +216,7 @@ public class PointsLog {
 - Gym-wide leaderboard
 - Friend-based leaderboard (social circle)
 - Gender-based leaderboard
-- Top members by: points, streaks, sessions, check-ins
+- Top members by: points, streaks, sessions, visits
 - Updated hourly (Spring Scheduler)
 - Privacy controls (opt-out of public leaderboard)
 
@@ -245,7 +248,7 @@ public class Challenge {
     private String description;
     private LocalDate startDate;
     private LocalDate endDate;
-    private String targetMetric; // e.g., "check-ins", "hours", "sessions"
+    private String targetMetric; // e.g., "visits", "hours", "sessions"
     private Integer targetValue;
     private Integer rewardPoints;
     private String rewardDescription;

@@ -2,7 +2,7 @@
 
 ## MODULE 4: BILLING & PAYMENTS
 
-**Purpose:** Handle all financial transactions — membership payments, PT sessions, commission splits, GST invoicing, refunds, and settlements.
+**Purpose:** Handle all financial transactions — membership payments, PT sessions, trainer payables, GST invoicing, refunds, and settlements.
 
 ### M4.1 Razorpay Integration (P0)
 
@@ -112,12 +112,12 @@ public class Payment {
     private String idempotencyKey;
 
     @Enumerated(EnumType.STRING)
-    private PaymentStatus status; // INITIATED, PENDING, SUCCESS, FAILED, REFUNDED, PARTIALLY_REFUNDED
+    private PaymentStatus status; // PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELED, PARTIALLY_REFUNDED, REFUNDED
 
     private String failureReason;
     private Integer retryCount;
     private Instant nextRetryAt;
-    private UUID recordedByStaffId; // for offline payments
+    private UUID recordedByUserId; // staff/manager role that recorded an offline payment
     private String referenceNumber; // for offline payments
     private boolean reconciled; // for offline, verified by manager
 
@@ -131,13 +131,13 @@ public class Payment {
 ### M4.4 Commission Splits (P0)
 
 **What We're Building:**
-- Razorpay Route integration for automatic payment splitting
-- Split triggered after payment capture (via Kafka event)
-- Trainer must have linked Razorpay account (verified during onboarding)
+- Razorpay Route integration for automatic payout creation when the trainer payout destination is configured and verified
+- Payout creation triggered after payment is `SUCCEEDED` (via Kafka event)
+- If the trainer payout destination is not ready, the trainer share remains an internal payable and no external split is attempted
 - Failed split retry with exponential backoff + manager notification
-- Settlement tracking: `PENDING` → `PROCESSED` → `SETTLED` | `FAILED`
-- Trainer receives settlement next business day (T+1)
-- Commission clawback handling for refunds (deduct from next payout)
+- Settlement tracking: `PENDING` → `IN_TRANSIT` → `SETTLED` | `FAILED`
+- Trainer receives payout next business day (T+1) after payment success, verification, and applicable hold checks
+- Commission clawback for refunds is recorded as an adjustment on the next payout
 
 ---
 
@@ -212,10 +212,20 @@ public class InvoiceLineItem {
 
 ### M4.6 Payment Status Tracking (P0)
 
-- Payment states: `INITIATED` → `PENDING` → `SUCCESS` | `FAILED` → `REFUNDED` | `PARTIALLY_REFUNDED`
+- **OpenAPI-first source of truth:** one shared payment enum is reused by booking, billing, notifications, and POS APIs.
+- Payment lifecycle:
+  - `PENDING` — payment record created; awaiting member action, capture, or manager verification
+  - `AUTHORIZED` — gateway authorization received; capture still pending (online only)
+  - `SUCCEEDED` — funds captured/received; use this for reconciled offline payments too
+  - `FAILED` — attempt failed and no money was collected
+  - `CANCELED` — abandoned, expired, or canceled before capture
+  - `PARTIALLY_REFUNDED` — partial refund completed after a successful payment
+  - `REFUNDED` — full refund completed after a successful payment
+- Chargebacks / disputes are tracked as linked dispute events or flags on the payment record, not as a separate Phase 1 payment enum value.
+- Revenue and settlement reports count only `SUCCEEDED`, `PARTIALLY_REFUNDED`, and `REFUNDED` payments as collected payments
 - Real-time webhook status updates (via Kafka + WebSocket)
 - Payment history with filters (date range, status, member, method, amount range)
-- Failed payment notifications to member (SMS + WhatsApp)
+- Status-driven notifications to members on `SUCCEEDED`, `FAILED`, `PARTIALLY_REFUNDED`, and `REFUNDED`
 
 ---
 
@@ -239,8 +249,9 @@ public class InvoiceLineItem {
 
 - Manual entry form for Cash, Bank Transfer, Cheque
 - Reference number entry (mandatory for non-cash)
-- Staff attribution (who recorded the payment, auto-captured)
+- User attribution (staff/manager role that recorded the payment, auto-captured)
 - Receipt generation for offline payments (PDF)
+- Offline entries remain `PENDING` until verified per gym policy; once reconciled they move to `SUCCEEDED`
 - Mark as "reconciled" when verified by manager
 - Offline payments appear in settlement reports as separate category
 - **Fraud controls:** Sequential receipt numbering (gap detection), daily cash drawer reconciliation report, configurable approval threshold (e.g., cash entries > ₹10K require manager approval), immutable reversal trail (no delete — only void with reason), maker-checker: staff records → manager reconciles
@@ -263,13 +274,14 @@ public class InvoiceLineItem {
 
 **What We're Building:**
 - Refund request initiation (by member via PWA, or by manager)
-- Approval workflow: Request → Manager Review → Approved/Rejected → Processed
+- Approval workflow: Request → Manager Review → Approved/Rejected → Processing outcome
 - Refund policy: Max refund window of 30 days from payment date (configurable)
 - Partial refund support
 - Handle refunds after commission split: clawback from trainer's next payout
 - Credit note generation (GST-compliant)
 - Razorpay refund API integration
-- Refund status tracking: `REQUESTED` → `APPROVED` → `PROCESSED` | `REJECTED`
+- Refund status tracking: `REQUESTED` → `APPROVED` → `PROCESSING` → `SUCCEEDED` | `FAILED` | `REJECTED`
+- A successful refund updates the linked payment to `PARTIALLY_REFUNDED` or `REFUNDED`
 - Both parties notified at each step
 - Dispute tracking with resolution notes
 
@@ -288,7 +300,7 @@ public class Refund {
     private String reason;
 
     @Enumerated(EnumType.STRING)
-    private RefundStatus status; // REQUESTED, APPROVED, PROCESSED, REJECTED
+    private RefundStatus status; // REQUESTED, APPROVED, PROCESSING, SUCCEEDED, FAILED, REJECTED
 
     private UUID requestedBy;
     private UUID approvedBy;

@@ -14,30 +14,30 @@
   - Explicit consent capture during member registration
   - Purpose limitation (data used only for stated gym management purposes)
   - Data localization (AKS deployed in Azure India regions: Central India, South India)
-  - Right to erasure (member data deletion on request within 30 days)
+  - Right to erasure / minimization (member data deletion request completed within 30 days while preserving only legally required records)
   - Right to data portability (export member data in standard format)
   - Data Processing Agreement (DPA) for each gym
   - Grievance officer designation
 - **GDPR Compliance:** For international members — consent, portability, erasure, DPO
 - **Data Retention:**
-  - Audit logs: 1 year
+  - Audit logs: 1 year minimum, append-only during retention
   - Financial records: 8 years (Indian statutory requirement)
-  - Member data: Until deletion requested + 30-day grace period
+  - Member data: Until deletion requested + 30-day grace period, then minimized to the minimum retained record defined below
   - Notification logs: 90 days
 
 ## Access Control
 
 - **Authentication:** JWT via WorkOS (OAuth2/OIDC tokens)
-- **Authorization:** RBAC (6 roles) enforced at API layer via Spring Security
+- **Authorization:** RBAC (6 roles) enforced at API layer via Spring Security, with one `UserAccount` able to hold multiple scoped role assignments
 - **Session Management:** 1-hour token expiry, refresh token rotation
-- **Multi-tenant Isolation:** PostgreSQL Row-Level Security (every query scoped to gym_id)
-- **Audit Logging:** Every mutation logged with user_id, timestamp, IP, before/after
+- **Multi-tenant Isolation:** PostgreSQL Row-Level Security using organization/location scope (`organization_id`, `gym_id`, optional franchise roll-up scope)
+- **Audit Logging:** Every mutation logged with user_id, timestamp, IP, before/after in an append-only event store. No application role can edit or delete individual entries
 
 ## Compliance
 
 | Requirement | Status | Details |
 |-------------|--------|---------|
-| **DPDPA 2023** | ✅ Planned | Consent, localization, erasure, portability |
+| **DPDPA 2023** | ✅ Planned | Consent, localization, erasure/minimization, portability |
 | **PCI DSS** | ✅ Via Razorpay/Stripe | No card data stored locally |
 | **RBI e-mandate** | ✅ Planned | Pre-debit notification, explicit recurring consent |
 | **GST Compliance** | ✅ Phase 1 | GSTR-1 invoicing, TDS/TCS withholding, credit notes |
@@ -221,20 +221,28 @@ Indian law requires 8-year financial record retention, but DPDPA grants right to
 
 | Data Category | Retention | On Erasure Request |
 |--------------|-----------|-------------------|
-| **Member profile** (name, email, phone, photo) | Until erasure requested | **Delete** — replace with pseudonymized placeholder |
-| **Financial records** (invoices, payments, tax) | 8 years (statutory) | **Retain** — anonymize member reference (replace name/email with hash) |
-| **Audit logs** | 1 year | **Retain** — anonymize user reference |
-| **Check-in history** | 1 year | **Delete** after anonymizing |
+| **Member master record** | Until erasure requested + 30-day workflow | **Minimize** — retain only `member_id`, `organization_id`, `gym_id`, deletion metadata, and required financial/compliance reference IDs |
+| **Financial records** (invoices, payments, tax) | 8 years (statutory) | **Retain** — keep document IDs, dates, amounts, tax fields, status; remove direct PII from rendered references where possible |
+| **Audit logs** | 1 year | **Retain** — append-only record; pseudonymize displayed member/user details if needed, but do not edit event history |
+| **Check-in history** | 1 year | **Delete or anonymize** unless tied to an open dispute or security investigation |
 | **Notification logs** | 90 days | **Delete** |
 | **Consent records** | Indefinite | **Retain** (legal basis: compliance) |
 
+**Minimum retained member data after deletion:**
+- Internal member UUID
+- `organization_id` and `gym_id`
+- Invoice/payment/tax reference IDs, dates, amounts, and statuses
+- Consent / waiver evidence IDs, versions, and timestamps
+- Deletion request / processed timestamps, reason code, and actor IDs
+
 **Implementation:** Erasure is a multi-step process:
 1. Verify identity of requester
-2. Pseudonymize member profile (replace PII with `DELETED-{hash}`)
-3. Anonymize financial records (retain amounts, remove PII)
-4. Delete non-retained data
-5. Log erasure event in audit trail
-6. Confirm to requester within 30 days
+2. Freeze the account and stop non-required processing
+3. Minimize the member master record to the retained tombstone fields only
+4. Anonymize financial displays where possible while preserving statutory values
+5. Delete or anonymize non-retained operational data
+6. Log erasure event in append-only audit trail
+7. Confirm to requester within 30 days
 
 ### Incident Response Plan
 
@@ -261,6 +269,8 @@ Indian law requires 8-year financial record retention, but DPDPA grants right to
 - **Secrets:** Never bake secrets into images — inject via HashiCorp Vault Agent Sidecar + K8s secrets
 
 ### Audit Log PII Protection
+
+Audit log entries are immutable after write. Corrections are captured as new compensating events rather than in-place edits.
 
 **Fields EXCLUDED from audit log before/after payloads:**
 - Bank account details (`bankAccountEncrypted`)

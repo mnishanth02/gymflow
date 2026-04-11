@@ -6,10 +6,11 @@
 
 ### M7.1 Multi-Location Dashboard (P0)
 
-- Location selector dropdown with "All Locations" aggregate view
+- Location selector dropdown with "All Locations" aggregate view across permitted scope
 - Location-specific drill-down
+- Active location context sets default filters without narrowing the caller's underlying authorization scope
 - Side-by-side location comparison (optional)
-- Role-based location access (managers see only their gym, owners see all)
+- Role-based location access (managers see assigned location(s), owners see controlled locations, franchisor/franchisee roll-ups stay within approved hierarchy)
 
 ---
 
@@ -58,10 +59,11 @@
 ### M7.5 Audit Logs (P0)
 
 - Every action logged: user_id, timestamp, IP address, action type, resource type, resource_id, before/after values (jsonb diff)
+- Audit log is append-only and immutable in the application layer (no edit/delete actions)
 - Searchable and filterable (by user, action, resource, date range)
 - Retention: 1 year minimum (configurable)
 - Compliance-ready format
-- Export capability (CSV/Excel)
+- Export capability (CSV/Excel) for authorized read-only roles
 - Sensitive fields masked in log display (bank details, PAN)
 
 ---
@@ -70,6 +72,7 @@
 
 - Gym profile: name, slug, address, city, state, pincode, country, phone, email, website
 - Business details: GSTIN, PAN, business type
+- Tenancy settings: organization type (single-site, multi-location owner, franchisor, franchisee), parent organization / franchise linkage where applicable
 - Timezone and operating hours (per day of week)
 - Default commission rates
 - Notification preferences (which channels enabled, quiet hours)
@@ -77,6 +80,7 @@
 - Cancellation policy configuration
 - Freeze/pause policy configuration
 - Check-in method configuration (QR, phone, RFID)
+- Default dashboard scope / active location preferences for owner and franchise views
 - Auto-renewal settings
 - Payment gateway connection status
 
@@ -87,6 +91,11 @@
 public class Gym {
     @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Column(nullable = false)
+    private UUID organizationId;
+
+    private UUID franchiseGroupId; // null for non-franchise tenants
 
     @Column(unique = true, nullable = false)
     private String slug;
@@ -127,7 +136,7 @@ public class Gym {
     @Column(columnDefinition = "jsonb")
     private Map<String, Boolean> onboardingChecklist;
 
-    private UUID ownerId;
+    private UUID ownerAccountId;
     private Instant createdAt;
     private Instant updatedAt;
     private Instant deletedAt;
@@ -179,12 +188,12 @@ These cross-cutting features support all modules.
 
 | ID | Feature | Priority | Phase |
 |----|---------|----------|-------|
-| P1 | Multi-Tenant Architecture (gym_id scoping via PostgreSQL RLS, data isolation) | P0 | 1 |
-| P2 | Authentication via WorkOS (OAuth2/OIDC, SSO, session management) | P0 | 1 |
+| P1 | Multi-Tenant Architecture (organization + location hierarchy with PostgreSQL RLS) | P0 | 1 |
+| P2 | Authentication via WorkOS (OAuth2/OIDC identity + session management) | P0 | 1 |
 | P3 | Role-Based Access Control (6 roles including Member, permission matrix) | P0 | 1 |
-| P4 | Progressive Web App (installable, offline-capable, push notifications) | P0 | 1 |
+| P4 | Progressive Web App (installable, limited offline caching, push notifications) | P0 | 1 |
 | P5 | Error Handling & Monitoring (Prometheus + Grafana + Loki, structured logging via OpenTelemetry) | P0 | 1 |
-| P6 | Offline Check-in Fallback (PWA service worker, cached member data) | P1 | 1 |
+| P6 | Offline Check-in Fallback (queued sync, cached member data) | P1 | 2 |
 | P7 | White-Label Portal (custom branding, logo, colors per gym) | P0 | 3 |
 | P8 | Multi-Language Support (Hindi, Tamil, Telugu, Kannada + English) | P1 | 3 |
 | P9 | Public API Access (RESTful, rate-limited, API key auth, developer portal) | P0 | 3 |

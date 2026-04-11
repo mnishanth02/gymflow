@@ -6,7 +6,7 @@
 |-------|------|-------|----------------|
 | **Unit (Backend)** | JUnit 5 + Mockito | Service layer, business logic, validators, commission calculation | 80%+ |
 | **Integration (Backend)** | Testcontainers + Spring Boot Test | Repository layer with real PostgreSQL, RLS verification | 70%+ |
-| **Contract** | Spring Cloud Contract / WireMock | Razorpay webhook contracts, WorkOS OIDC contracts | All external APIs |
+| **Contract** | OpenAPI 3.1 + Spring Cloud Contract / WireMock | Spec linting, backward-compatibility checks, Razorpay webhook contracts, WorkOS OIDC contracts | All shipped APIs + external APIs |
 | **Unit (Frontend)** | Vitest + React Testing Library | Components, hooks, form validation, TanStack Query mocks | 60%+ |
 | **E2E** | Playwright | Critical user flows: registration → payment → check-in → booking → dashboard | Top 10 flows |
 | **Load** | k6 | API endpoints under concurrent load (100, 500, 1000 users) | All P0 endpoints |
@@ -14,6 +14,7 @@
 | **Accessibility** | axe-core (Playwright plugin) | WCAG 2.1 AA compliance for all pages | All pages |
 
 **CI Pipeline Integration:**
+- OpenAPI lint + breaking-change check run on every PR
 - Unit + Integration tests run on every PR
 - E2E tests run on merge to main
 - Security scan runs weekly + before release
@@ -64,7 +65,13 @@ Release tag (v*):
 - **Naming:** `V{version}__{description}.sql` (e.g., `V001__create_gyms_table.sql`)
 - **Rollback:** Every migration has a corresponding `U{version}__{description}.sql` undo script
 - **Policy:** Never modify a deployed migration. Create a new migration for changes.
-- **RLS:** All tables include `gym_id` column with Row-Level Security policies applied via migration
+- **RLS:** Location-scoped operational tables carry `organization_id` + `gym_id`; organization-level tables keep the narrowest direct scope key; explicit franchise roll-up/reporting tables may also use `franchise_group_id`, with policies applied via migration
+
+## Data Lifecycle & Audit Controls
+
+- **Audit logs:** Append-only application and admin audit records. Corrections are represented as compensating events, not updates/deletes.
+- **Member deletion:** Deletion/anonymization jobs remove personal profile data while retaining the minimum audit, compliance, and financial records required by law and dispute handling.
+- **Retention policy:** Data classes have explicit retention schedules documented alongside backup and restore procedures.
 
 ## Secrets Management
 
@@ -79,6 +86,7 @@ Release tag (v*):
 ## Backup & Recovery
 
 - **PostgreSQL:** Azure managed automated backups, 35-day retention, Point-in-Time Restore (PITR)
+- **Audit/compliance data:** Included in PostgreSQL PITR scope, with periodic restore drills validating append-only audit history and retained financial evidence
 - **MinIO:** Bucket versioning enabled for invoices, erasure coding for durability, lifecycle policies for cleanup
 - **Kafka:** Topic retention = 7 days for replay. Consumer offsets in Kafka. Critical events also persisted in PostgreSQL outbox table
 - **Vault:** Raft integrated storage with automatic snapshots, unseal keys backed up in Azure Key Vault
@@ -111,7 +119,7 @@ These tasks must be completed BEFORE Sprint 1 begins. They involve external depe
 | 4 | **Razorpay Account** — Create Razorpay account, complete KYC verification, enable Route (for commission splits), get test API keys. | 1–2 weeks | Founder | ⬜ Not Started |
 | 5 | **Azure Subscription + AKS Cluster** — Set up Azure subscription, configure billing alerts, provision AKS cluster (Terraform), install Nginx Ingress + cert-manager. | 1–3 days | Dev | ⬜ Not Started |
 | 6 | **Infrastructure (Terraform + Helm)** — Provision dev environment: AKS cluster, Managed PostgreSQL, Helm charts for Redis, Kafka (Strimzi), MinIO, Vault, Prometheus/Grafana/Loki/Tempo stack. | Sprint 1 deliverable | Dev | ⬜ Not Started |
-| 7 | **WorkOS Account** — Create WorkOS account, configure OIDC application, set up test organization and roles. | 1–2 days | Dev | ⬜ Not Started |
+| 7 | **WorkOS Account** — Create WorkOS account, configure the Phase 1 OIDC application, and seed test identities; app-owned roles/scopes are configured in GymFlow, while enterprise SSO/SAML is deferred to Phase 3. | 1–2 days | Dev | ⬜ Not Started |
 | 8 | **SendGrid Account** — Create account directly, verify sender domain, set up API key. | 1 day | Dev | ⬜ Not Started |
 | 9 | **MSG91 Account** — Create account, configure DLT sender ID, get API credentials. | 1–2 days | Dev | ⬜ Not Started |
 | 10 | **Domain & DNS** — Register gymflow.in, configure DNS for dev/staging/prod subdomains, set up SSL certificates. | 1–2 days | Dev | ⬜ Not Started |

@@ -10,10 +10,11 @@
 - Quick sale interface (optimized for speed, large touch targets)
 - Barcode scanning (optional, via device camera)
 - Multiple payment methods (cash, card, UPI via Razorpay)
+- POS sales reuse the shared payment lifecycle from Module 4: `PENDING`, `AUTHORIZED`, `SUCCEEDED`, `FAILED`, `CANCELED`, `PARTIALLY_REFUNDED`, `REFUNDED`
 - Sale receipt generation (PDF, email, WhatsApp)
 - Apply member discount (plan-based)
 - Daily POS report (sales, cash collected, top products)
-- Returns/exchanges with reason tracking
+- Returns/exchanges with reason tracking and refund status sync
 
 ---
 
@@ -23,7 +24,7 @@
 - Low stock alerts (configurable threshold per product)
 - Stock adjustments with reason (damaged, lost, restocked)
 - Reorder notifications (email to manager when below threshold)
-- Stock history / audit trail
+- Append-only stock history / audit trail
 - Basic supplier tracking (name, contact)
 
 ---

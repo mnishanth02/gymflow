@@ -2,7 +2,7 @@
 
 ## MODULE 3: BOOKING & SCHEDULING
 
-**Purpose:** Enable members to book personal training sessions, group classes, and facility resources. Manage trainer availability and enforce cancellation policies.
+**Purpose:** Enable members and authorized staff roles to book personal training sessions, group classes, and facility resources. Manage trainer availability and enforce cancellation policies.
 
 ### M3.1 PT Session Booking (P0)
 
@@ -44,7 +44,7 @@ public class Booking {
     private BigDecimal sessionPrice;
 
     @Enumerated(EnumType.STRING)
-    private PaymentStatus paymentStatus; // UNPAID, PAID, REFUNDED, PARTIALLY_REFUNDED
+    private PaymentStatus paymentStatus; // PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELED, PARTIALLY_REFUNDED, REFUNDED
 
     private UUID paymentId;
     private String bookingReference;
@@ -61,6 +61,8 @@ public class Booking {
 }
 ```
 
+- `paymentStatus` reuses the shared OpenAPI payment enum from Module 4 so booking, billing, notifications, and POS flows stay aligned.
+
 ---
 
 ### M3.2 Trainer Availability (P0)
@@ -71,7 +73,7 @@ public class Booking {
 - Minimum slot duration: 30 minutes (configurable)
 - Changes apply to future bookings only
 - Leave dates visible on scheduling calendar
-- Trainer can manage own availability via mobile/PWA
+- Trainer can manage own availability via mobile/PWA using the same user account with trainer permissions
 
 ---
 
@@ -98,7 +100,7 @@ public class Booking {
 - Cancellation reason required
 - Both parties notified via all channels
 - Freed slot becomes available immediately
-- Refund processed per refund workflow (M4.10)
+- Refund processed per refund workflow (M4.10); successful refunds move the linked payment to `PARTIALLY_REFUNDED` or `REFUNDED`
 
 ---
 
@@ -117,7 +119,7 @@ public class Booking {
 - Mark as no-show by staff (manual, within 1 hour after scheduled start)
 - Can be marked up to 1 hour after scheduled start
 - Member no-show: Full penalty applied, member notified
-- Trainer no-show: Full refund to member, trainer flagged, manager alerted
+- Trainer no-show: Full refund initiated for the member, trainer flagged, manager alerted
 - Track no-show history per member and trainer
 - Auto-flag members/trainers with 3+ no-shows in 30 days
 
@@ -126,13 +128,14 @@ public class Booking {
 ### M3.7 Member Session Confirmation (P1)
 
 **Lightweight anti-fraud measure (replaces AI verification):**
+- Phase 1 does **not** require QR or offline check-in for PT sessions; completion is confirmed through this lightweight post-session flow.
 - After a booked session's end time, member receives push notification + WhatsApp: "Did your session with {trainer_name} happen?"
 - Member taps: ✅ Yes / ❌ No / ⏭️ Skip
 - **Yes** → Session marked COMPLETED, commission processed
-- **No** → Session flagged for manager review, payment held
+- **No** → Session flagged for manager review, and any trainer payout remains on hold pending review
 - **Skip / No response in 24 hours** → Auto-mark as COMPLETED (configurable: auto-complete or auto-flag)
 - Manager can override either direction with reason
-- Audit trail of all confirmations and overrides
+- Append-only audit trail of all confirmations and overrides
 
 ---
 

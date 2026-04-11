@@ -6,10 +6,10 @@
 
 | Phase | Feature Count | Key Modules |
 |-------|--------------|-------------|
-| Phase 1a (MVP) | ~35 | Member CRUD, Check-in (QR), Billing, GST Invoicing, Commission Splits, Dashboard, Booking, Notifications (SMS/Email/WhatsApp), PWA, Onboarding Wizard |
+| Phase 1a (MVP) | ~35 | Member CRUD, Check-in (online-first QR + phone), Billing, GST Invoicing, Commission Splits, Multi-location Dashboard, Append-only Audit Logs, Notifications (SMS/Email/WhatsApp), PWA, Onboarding Wizard, OpenAPI-first foundation |
 | Phase 1b (Polish) | ~18 | Refunds, Dunning, Reports, Export, Waivers, Cancellations, Reschedule, Payment Links |
 | Phase 2 (Engagement) | ~40 | Gamification, CRM/Leads, POS, Group Classes, Churn Scoring, Family Accounts, Staff Scheduling, Marketing Automation |
-| Phase 3 (Enterprise) | ~25 | Multi-currency, White-label, Native App, Public API, SSO, Content Platform, Accounting Integration |
+| Phase 3 (Enterprise) | ~25 | Multi-currency, White-label, Native App, Public API Access, SSO/SAML, Advanced Franchise Controls, Content Platform, Accounting Integration |
 | Phase 4 (Marketplace) | ~12 | Marketplace, Wearables, Nutrition, AI Chatbot, Ecommerce |
 
 ---
@@ -17,7 +17,7 @@
 # PART 15: KEY USER STORIES
 
 ### US1: Gym Owner — Multi-Location Visibility
-**As a** gym franchise owner, **I want to** see all my gym locations' KPIs in one dashboard, **so that** I can make data-driven decisions quickly.
+**As a** gym owner operating one or more locations, **I want to** see all my gym locations' KPIs in one dashboard, **so that** I can make data-driven decisions quickly.
 - Dashboard loads within 2 seconds
 - Real-time KPI updates via WebSocket STOMP
 - Location switcher with "All Locations" aggregate view
@@ -46,10 +46,10 @@
 
 ### US5: Member — Seamless Access
 **As a** gym member, **I want to** check in quickly using my phone, **so that** I have a frictionless entry experience.
-- QR code displays on PWA even offline
+- QR code displays in the PWA during normal online use
 - Check-in confirmed within 2 seconds
 - Expired membership denies access with clear message
-- Staff override available for edge cases
+- Staff override or phone lookup available for edge cases
 
 ### US6: Member — Auto-Renewal
 **As a** gym member, **I want to** automatically renew my membership, **so that** I don't lose access.
@@ -99,7 +99,7 @@
 | 4 | React SPA (not SSR/Next.js) | Dashboard is auth-protected, no SEO needed. Spring Boot owns API. Simpler architecture |
 | 5 | PostgreSQL over Convex | No vendor lock-in, SQL querying power, RLS for multi-tenant, full-text search, jsonb flexibility |
 | 6 | WhatsApp as P0 notification channel | India market requires it — 500M+ users. Primary engagement and transaction channel |
-| 7 | PWA before native app | Faster to ship, works on all devices, push notifications, offline support. Native in Phase 3 |
+| 7 | PWA before native app | Faster to ship, works on all devices, and supports installable self-service plus push notifications. Native app lands in Phase 3; offline check-in is not required in Phase 1 |
 | 8 | Member session confirmation (vs. AI verification) | Lightweight fraud prevention. Member confirms session happened via WhatsApp tap |
 | 9 | CRM / POS in Phase 2, not Phase 1 | Phase 1 focuses on core ops + revenue. CRM/POS add complexity before product-market fit |
 | 10 | Commission default: 50% gym / 50% trainer | Standardized. Configurable per gym, per trainer, and per plan |
@@ -114,6 +114,12 @@
 | 19 | Kubernetes (AKS) over Azure Container Apps | AKS provides full K8s control for SA learning. Enterprise-standard orchestration. Helm charts, Network Policies, HPA, PDB — skills that transfer to any K8s environment |
 | 20 | Spring WebSocket (STOMP) over Azure SignalR | Built into Spring Boot, no external service dependency. Redis pub/sub handles multi-pod fanout. Standard STOMP protocol — any WebSocket client works |
 | 21 | PostgreSQL Outbox Pattern for event reliability | Prevents dual-write problem (DB commit + Kafka publish). Events written to outbox table in same transaction, then polled/streamed to Kafka. Guarantees at-least-once delivery |
+| 22 | One account with multiple roles | A single user identity can hold different roles across gyms/locations, reducing duplicate accounts and matching real operator workflows |
+| 23 | One product supports single-gym, multi-location, and franchise operators | Keeps GTM focused on India while allowing advanced franchise economics and white-label controls to arrive later |
+| 24 | Audit logs are append-only | Preserves forensic integrity and simplifies compliance reviews. Corrections use compensating events rather than edits |
+| 25 | Member deletion retains only minimum audit/compliance/financial details | Reduces privacy risk while preserving legally required records for disputes, taxes, and audits |
+| 26 | OpenAPI-first from Phase 1 | Internal APIs, frontend contracts, and future partner APIs all evolve from one versioned specification; public API access is commercialized in Phase 3 |
+| 27 | Payment statuses follow modern payment-app conventions | Use one shared enum with pending, authorized, succeeded, failed, canceled, partially_refunded, and refunded; track disputes separately so Phase 1 flows stay aligned across booking, billing, and POS |
 
 ---
 
@@ -167,12 +173,13 @@ This project is intentionally built as a Solution Architect learning exercise. E
 | 1.0 | Initial documents created | Dec 2025 — Multiple separate documents |
 | 2.0 | Consolidated from 5 source documents into single product plan | Apr 2026 — Unified all modules, features, data models, business logic |
 | 3.0 | **Complete replan:** Removed ALL AI/CV features. New tech stack (React+Vite SPA, Spring Boot, Azure). Added 25+ competitor features. Added 7 missing data models. Revised roadmap for solo developer. Added DPDPA compliance. Added testing strategy, DevOps, competitive analysis. Fixed consistency issues. | Apr 2026 — Major rewrite based on competitive research + architecture redesign |
-| 3.1 | **Multi-model review (5 AI models: Opus 4.6, Sonnet 4.6, GPT Codex 5.3, GPT 5.4, Haiku 4.5).** 22 critical issues fixed: (1) All timestamps → Instant/UTC, (2) `age` → `dateOfBirth`, (3) Added UserAccount identity entity, (4) Added `@Version` optimistic locking, (5) Fixed module boundary (Member→MembershipPlan), (6) Added `gymId` to all tables for RLS, (7) Rotating QR tokens (HMAC, 5-min TTL), (8) Added ShedLock for ACA replicas, (9) Corrected revenue projections (Phase 2: ₹1.5-2.5 Cr, Phase 3: ₹5-8 Cr), (10) Fixed LTV formula for churn, (11) Extended Phase 1a to 5-6 months. **New sections:** RLS Implementation Guide, UserAccount Identity Model, Tax Rules Configuration Engine, Security Architecture (VNet, consent ledger, incident response, erasure strategy, container security, audit PII protection), Pre-Sprint 1 Checklist (12 items), Customer Support Strategy. **Additional fixes:** Gap-free invoice locking strategy, idempotency storage design, webhook replay prevention, CSV injection protection, photo upload security, cash payment fraud controls, SOC 2 evidence from Phase 1, FitnessForce competitive analysis, Phase 2 hiring dependency warning. | Apr 2026 — Multi-model review addressing architecture, business, data, security, and scope findings |
+| 3.1 | **Multi-model review (5 AI models: Opus 4.6, Sonnet 4.6, GPT Codex 5.3, GPT 5.4, Haiku 4.5).** 22 critical issues fixed: (1) All timestamps → Instant/UTC, (2) `age` → `dateOfBirth`, (3) Added UserAccount identity entity, (4) Added `@Version` optimistic locking, (5) Fixed module boundary (Member→MembershipPlan), (6) Added direct tenant scope columns for RLS (`organizationId` + `gymId` on operational tables, optional `franchiseGroupId` on approved roll-ups), (7) Rotating QR tokens (HMAC, 5-min TTL), (8) Added ShedLock for ACA replicas, (9) Corrected revenue projections (Phase 2: ₹1.5-2.5 Cr, Phase 3: ₹5-8 Cr), (10) Fixed LTV formula for churn, (11) Extended Phase 1a to 5-6 months. **New sections:** RLS Implementation Guide, UserAccount Identity Model, Tax Rules Configuration Engine, Security Architecture (VNet, consent ledger, incident response, erasure strategy, container security, audit PII protection), Pre-Sprint 1 Checklist (12 items), Customer Support Strategy. **Additional fixes:** Gap-free invoice locking strategy, idempotency storage design, webhook replay prevention, CSV injection protection, photo upload security, cash payment fraud controls, SOC 2 evidence from Phase 1, FitnessForce competitive analysis, Phase 2 hiring dependency warning. | Apr 2026 — Multi-model review addressing architecture, business, data, security, and scope findings |
 | 3.2 | **Cloud-Agnostic Architecture Pivot.** Replaced all Azure-native managed services with enterprise-standard open-source tooling for Solution Architect learning. Changes: (1) Azure Container Apps → Kubernetes (AKS), (2) Azure Service Bus → Apache Kafka (KRaft + Strimzi), (3) Azure SignalR → Spring WebSocket (STOMP) + Redis pub/sub, (4) Azure Blob Storage → MinIO (S3-compatible), (5) Azure API Management + Front Door → Nginx Ingress + cert-manager + Cloudflare WAF/CDN, (6) Azure Key Vault → HashiCorp Vault (auto-unseal via Azure KV), (7) Azure Monitor + App Insights → Prometheus + Grafana + Loki + Tempo + OpenTelemetry, (8) Bicep → Terraform, (9) Azure Container Registry → GitHub Container Registry. **New sections:** SA Learning Path with certification timeline, K8s namespace strategy, Docker Compose local dev stack, PostgreSQL outbox pattern for Kafka publishing, Vault auto-unseal strategy, Cloudflare WAF integration. **Philosophy:** Cloud-agnostic = portable protocols (JDBC, S3 API, Redis protocol, STOMP) + standard tooling. Azure provides AKS hosting, not application platform. | Apr 2026 — Architecture pivot for SA learning: cloud-agnostic enterprise patterns over Azure-native managed services |
+| 3.3 | **Direction alignment update.** Clarified product positioning around single-gym, multi-location, and franchise operators in India; made OpenAPI-first explicit from Phase 1; moved SSO/SAML and public API access to Phase 3 positioning; corrected Phase 1a sprint breakdown to 12 sprints; made audit logs append-only; clarified member deletion retention; removed Phase 1 offline check-in assumption; aligned package and integration positioning with phased delivery. | Apr 2026 — Consistency pass across roadmap, pricing, integrations, risks, and appendix |
 
 ---
 
-**Document Version:** 3.2 (Cloud-Agnostic Architecture Pivot)
-**Previous Version:** 3.1 (Multi-Model Reviewed)
+**Document Version:** 3.3 (Direction Alignment)
+**Previous Version:** 3.2 (Cloud-Agnostic Architecture Pivot)
 
 See also: [Executive Summary](01-executive-summary.md), [Phased Roadmap](12-phased-roadmap.md)

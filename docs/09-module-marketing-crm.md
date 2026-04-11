@@ -7,9 +7,9 @@
 ### M6.1 Lead Capture (P0 — Phase 2)
 
 - Website lead capture forms (embeddable widget, iframe or JavaScript snippet)
-- Walk-in lead entry (staff enters at front desk)
+- Walk-in lead entry (staff/manager enters at front desk)
 - Lead source tracking: Website, Walk-in, Referral, Social Media, Event, Phone, WhatsApp
-- Auto-assign leads to staff based on rules (round-robin or territory)
+- Auto-assign leads to staff/manager users based on rules (round-robin or territory)
 - Duplicate lead detection
 
 **Data Model:**
@@ -33,7 +33,7 @@ public class Lead {
     @Enumerated(EnumType.STRING)
     private LeadStatus status; // NEW, CONTACTED, TRIAL, NEGOTIATION, WON, LOST
 
-    private UUID assignedToStaffId;
+    private UUID assignedToUserId; // user account with staff/manager role context
 
     @Type(JsonType.class)
     @Column(columnDefinition = "jsonb")
@@ -55,7 +55,7 @@ public class Lead {
 - Drag-and-drop status changes
 - Follow-up reminders (in-app + push)
 - Lead activity timeline (calls, emails, visits)
-- Conversion rate metrics per source, per staff
+- Conversion rate metrics per source, per assigned user
 - Pipeline value forecasting
 
 ---
@@ -64,7 +64,7 @@ public class Lead {
 
 - Issue day passes or trial memberships (1, 3, 7 day configurable)
 - Guest registration (minimal info: name, phone)
-- QR code for trial member check-in
+- QR code or front-desk validation for trial visit logging (Phase 2; not a Phase 1 dependency)
 - Conversion tracking: trial → paid membership
 - Auto-follow-up after trial expiry (WhatsApp + SMS)
 - Trial member access restrictions (configurable: which areas, which classes)

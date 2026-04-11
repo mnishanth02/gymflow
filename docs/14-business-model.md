@@ -9,14 +9,16 @@
 | Tier | Price | Target | Key Features | Transaction Fee |
 |------|-------|--------|-------------|-----------------|
 | **Starter** | ₹3,999/mo | 1 gym (up to 300 members) | Member mgmt, billing, check-in, basic dashboard, SMS/Email/WhatsApp | 2% |
-| **Growth** | ₹7,999/mo + ₹2K/gym | 2–5 gyms | + Gamification, CRM, POS, commission splits, reports | 1.5% |
-| **Pro** | ₹19,999/mo + ₹1.5K/gym | 6–20 gyms | + Custom integrations, API access, advanced analytics, native app | 1% |
-| **Enterprise** | Custom (₹40K+/mo) | 20+ gyms | + White-label, SSO/SAML, dedicated support, SLA, franchise royalty tracking | 0.5% |
+| **Growth** | ₹7,999/mo + ₹2K/gym | 2–5 gyms / multi-location owners | + Multi-location dashboard, commission splits, reports/exports, shared-account admin controls | 1.5% |
+| **Pro** | ₹19,999/mo + ₹1.5K/gym | 6–20 gyms / regional chains | + CRM, POS, gamification, advanced analytics; custom integrations and native app access land in Phase 3 | 1% |
+| **Enterprise** | Custom (₹40K+/mo) | 20+ gyms / franchise networks | + White-label, dedicated support, SLA; SSO/SAML, public API access, and franchise royalty tracking land in Phase 3 | 0.5% |
 
 **Add-ons:**
-- Content Platform (video library + workout builder): ₹2,000/mo
-- Marketing Automation: ₹1,500/mo
-- Zapier/API Premium: ₹1,000/mo
+- Content Platform (Phase 3): ₹2,000/mo
+- Marketing Automation (Phase 2): ₹1,500/mo
+- Zapier/API Premium (Phase 3): ₹1,000/mo
+
+**Phase mapping note:** Starter and Growth are the first sellable packages after Phase 1/1b. Pro expands materially in Phase 2 and gains native app access in Phase 3. Enterprise capabilities such as SSO/SAML, public API access, white-labeling, and franchise royalty tooling land in Phase 3.
 
 ## Revenue Model Mix
 
@@ -67,9 +69,9 @@
 **Key Partners:** India Fitness Federation, gym consulting firms, equipment vendors (Technogym, Star Trac distributors)
 
 **Launch Strategy:**
-1. **Beta (Month 1–5):** 5–10 gyms, free usage, feedback loop
-2. **Soft Launch (Month 6–8):** 20–50 gyms, Starter tier, city-focused (Bangalore, Mumbai, Delhi)
-3. **Growth (Month 9–12):** 50–100 gyms, all tiers, referral program, content engine
+1. **Beta (Month 1–6):** 5–10 gyms, free/discounted pilot, focused on single-gym and small multi-location operators
+2. **Soft Launch (Month 7–9):** 20–50 gyms, Starter + Growth tiers, city-focused (Bangalore, Mumbai, Delhi)
+3. **Growth (Month 10–12):** 50–100 gyms, broader India rollout, referral program, pre-sell Pro/Enterprise roadmap where relevant
 
 **Customer Support Strategy:**
 

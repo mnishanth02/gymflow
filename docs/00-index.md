@@ -4,10 +4,10 @@
 
 | Attribute | Value |
 |-----------|-------|
-| **Product Name** | GymFlow (Franchise Edition) |
-| **Subtitle** | Enterprise Gym Franchise Management & Engagement Platform |
-| **Version** | 3.0 (Replanned) |
-| **Status** | Final — Ready for Development |
+| **Product Name** | GymFlow |
+| **Subtitle** | Gym Operations Platform for Single-Gym, Multi-Location, and Franchise Operators |
+| **Version** | 3.3 (Direction Clarified) |
+| **Status** | Final — Direction Clarified |
 | **Author** | Product Team |
 | **Date** | April 2026 |
 | **Team Size** | Solo Developer (Phase 1), scaling in later phases |
@@ -41,10 +41,10 @@
 
 | File | Description |
 |------|-------------|
-| [12-phased-roadmap.md](12-phased-roadmap.md) | Phase 1a (MVP), Phase 1b (Polish), Phase 2 (Engagement), Phase 3 (Enterprise), Phase 4 (Marketplace) |
-| [13-integrations.md](13-integrations.md) | Integration matrix — Auth, Payments, Email, SMS, WhatsApp, Push, Storage, Monitoring, and more |
-| [14-business-model.md](14-business-model.md) | Pricing Tiers, Revenue Model, Unit Economics, Revenue Projections, Go-to-Market Strategy, Customer Support |
+| [12-phased-roadmap.md](12-phased-roadmap.md) | Phase 1a (Core Ops MVP), Phase 1b (Revenue Polish), Phase 2 (Engagement), Phase 3 (Enterprise APIs/SSO/Native), Phase 4 (Marketplace) |
+| [13-integrations.md](13-integrations.md) | Integration matrix — OpenAPI-first contracts, Auth, Payments, Messaging, Storage, Monitoring, and phased partner integrations |
+| [14-business-model.md](14-business-model.md) | Pricing tiers by operator type (single gym → multi-location → franchise), revenue model, go-to-market, customer support |
 | [15-security-compliance.md](15-security-compliance.md) | Data Privacy, DPDPA/GDPR, Tax Rules Engine, Security Architecture, Consent Ledger, Incident Response |
-| [16-testing-devops.md](16-testing-devops.md) | Testing Strategy, Environment Strategy, CI/CD Pipeline, DB Migrations, Secrets, Backup, Monitoring, Pre-Sprint Checklist |
-| [17-risk-competitive-analysis.md](17-risk-competitive-analysis.md) | Technical/Market/Operational Risks, Competitive Analysis vs 15+ competitors |
-| [18-appendix.md](18-appendix.md) | Feature Summary, Key User Stories (US1-US10), Key Decisions Log, SA Learning Path, Change Log |
+| [16-testing-devops.md](16-testing-devops.md) | Testing Strategy, Environment Strategy, CI/CD Pipeline, OpenAPI contract checks, data lifecycle controls, backup, monitoring, Pre-Sprint Checklist |
+| [17-risk-competitive-analysis.md](17-risk-competitive-analysis.md) | Technical/Market/Operational Risks, updated rollout assumptions, Competitive Analysis vs 15+ competitors |
+| [18-appendix.md](18-appendix.md) | Feature Summary, Key User Stories (US1-US10), clarified decisions log, SA Learning Path, Change Log |
