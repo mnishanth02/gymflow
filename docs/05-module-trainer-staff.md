@@ -32,17 +32,17 @@ public class Trainer {
     private String email;
     private String phone;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> specializations; // STRENGTH, CARDIO, CROSSFIT, YOGA, PILATES, BOXING
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<Certification> certifications; // {name, documentUrl, verified}
 
     private Integer experienceYears;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> languages;
 
@@ -59,7 +59,7 @@ public class Trainer {
 
     private boolean onboardingCompleted;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, Boolean> onboardingChecklist;
 

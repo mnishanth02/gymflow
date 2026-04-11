@@ -117,7 +117,7 @@ public class Gym {
     private String primaryColor;
     private String secondaryColor;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, BusinessHours> businessHours; // day -> {open, close}
 
@@ -132,7 +132,7 @@ public class Gym {
 
     private boolean onboardingCompleted;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, Boolean> onboardingChecklist;
 

@@ -108,7 +108,7 @@ public class Notification {
     private String subject;
     private String body;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, String> variables;
 
@@ -161,7 +161,7 @@ public class MemberGamification {
     @Enumerated(EnumType.STRING)
     private GamificationTier currentTier; // BRONZE, SILVER, GOLD, PLATINUM
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> badgesEarned;
 

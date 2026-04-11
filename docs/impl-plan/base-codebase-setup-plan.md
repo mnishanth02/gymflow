@@ -79,8 +79,7 @@ gymflow/
 │   │   │       │   ├── TenantAwareEntity.java
 │   │   │       │   └── AuditableEntity.java
 │   │   │       ├── dto/
-│   │   │       │   ├── PageResponse.java
-│   │   │       │   └── ProblemDetail.java
+│   │   │       │   └── PageResponse.java
 │   │   │       └── util/
 │   │   │           ├── SlugUtils.java
 │   │   │           └── TimeUtils.java
@@ -358,20 +357,20 @@ Cross-module communication is done exclusively through **Spring Application Even
 
 | Dependency                        | Version    | Purpose                                     |
 | --------------------------------- | ---------- | ------------------------------------------- |
-| Spring Boot Starter               | 4.0.x      | Web, JPA, Security, Actuator, Validation    |
+| Spring Boot Starter               | 4.0.x      | Web (webmvc), JPA, Security, Actuator, Validation |
 | Java                              | 25         | Virtual threads, records, pattern matching, stable value classes |
-| PostgreSQL Driver                 | 42.7.x     | JDBC driver                                 |
-| Flyway                            | 10.x       | Schema migrations                           |
+| PostgreSQL Driver                 | (Boot)     | JDBC driver                                 |
+| Flyway                            | (Boot)     | Schema migrations                           |
 | Spring Security OAuth2 Resource   | (Boot)     | JWT validation for WorkOS OIDC              |
 | Spring Kafka                      | (Boot)     | Kafka producer/consumer                     |
 | Jackson                           | (Boot)     | JSON serialization (ISO 8601 timestamps)    |
-| SpringDoc OpenAPI                 | 2.6.x      | Swagger UI + OpenAPI 3.1                    |
+| SpringDoc OpenAPI                 | 2.8.x+     | Swagger UI + OpenAPI 3.1 (verify SB4 compat) |
 | MapStruct                         | 1.6.x      | DTO ↔ Entity mapping                        |
-| Lombok                            | 1.18.x     | Boilerplate reduction (optional)            |
+| Lombok                            | (Boot)     | Boilerplate reduction (optional)            |
 | JUnit 5                           | (Boot)     | Testing                                     |
 | Mockito                           | (Boot)     | Mocking                                     |
-| Testcontainers                    | 1.20.x     | Integration tests with real PostgreSQL       |
-| ShedLock                          | 5.x        | Distributed scheduler lock                  |
+| Testcontainers                    | (Boot)     | Integration tests with real PostgreSQL       |
+| ShedLock                          | 6.x+       | Distributed scheduler lock (verify SF7 compat) |
 | MinIO SDK                         | 8.5.x      | S3-compatible file storage client            |
 | Apache PDFBox                     | 3.x        | PDF generation                              |
 | Apache POI                        | 5.x        | Excel generation                            |
@@ -413,7 +412,8 @@ modules/{name}/src/main/java/in/gymflow/module/{name}/
 | `ConflictException`  | 409 exception                                                  |
 | `ForbiddenException` | 403 exception                                                  |
 | `PageResponse<T>`    | Cursor-based pagination response wrapper                       |
-| `ProblemDetail`      | RFC 7807 error response DTO                                    |
+
+> **Note:** For RFC 7807 error responses, use Spring's built-in `org.springframework.http.ProblemDetail` class directly (enabled by default in Spring Boot 4.x via `spring.mvc.problemdetails.enabled=true`). No custom ProblemDetail DTO is needed.
 
 #### `libs/security`
 
@@ -430,7 +430,7 @@ modules/{name}/src/main/java/in/gymflow/module/{name}/
 | ------------------------ | ---------------------------------------------------------- |
 | `TenantContext`          | ThreadLocal holder for current org/gym IDs                 |
 | `TenantInterceptor`      | Spring HandlerInterceptor — sets TenantContext from JWT    |
-| `RlsSessionCustomizer`   | Hibernate session customizer — executes `SET LOCAL app.allowed_organization_ids = ...` and `SET LOCAL app.allowed_gym_ids = ...` on every connection |
+| `RlsSessionCustomizer`   | Hibernate session customizer — executes `SET LOCAL app.allowed_organization_ids = ...` and `SET LOCAL app.allowed_gym_ids = ...` on every connection. Implement via `HibernatePropertiesCustomizer` or `StatementInspector` (verify Hibernate 7 API) |
 
 #### `libs/events`
 
@@ -912,7 +912,6 @@ EXPOSE 8080
 ENTRYPOINT ["java", \
   "-XX:+UseZGC", \
   "-XX:MaxRAMPercentage=75.0", \
-  "--enable-preview", \
   "-jar", "app.jar"]
 ```
 
@@ -1680,6 +1679,9 @@ Sprint 0 is the pre-Sprint 1 engineering setup. All items below should be comple
 | 13 | Placeholder modules                  | `package-info.java` only                 | Reserve namespace, add feature code when sprint arrives   |
 | 14 | Initial feature modules              | gym, identity, member                    | Minimum viable for Sprint 1-2 deliverables                |
 | 15 | Kafka from Day 1 for payments/notifs | Yes                                      | External webhooks need durable processing + DLQ           |
+| 16 | Spring Boot version                  | 4.0.x (Spring Framework 7, Hibernate 7) | Latest GA, long-term support, `spring-boot-starter-webmvc` replaces `spring-boot-starter-web` |
+| 17 | JSON column mapping (Hibernate 7)    | `@JdbcTypeCode(SqlTypes.JSON)` + `@Column(columnDefinition = "jsonb")` | Replaces deprecated `@Type(JsonType.class)` from Hibernate 6. No hypersistence-utils dependency needed |
+| 18 | RFC 7807 error responses             | Spring's built-in `ProblemDetail`        | Spring Boot 4.x has native RFC 7807 support via `spring.mvc.problemdetails.enabled=true`. No custom DTO needed |
 
 ---
 

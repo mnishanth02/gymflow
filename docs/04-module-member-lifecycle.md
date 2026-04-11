@@ -66,7 +66,7 @@ public class Member {
     private boolean waiverSigned;
     private String waiverUrl;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> tags;
 

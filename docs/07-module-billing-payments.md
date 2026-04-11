@@ -54,7 +54,7 @@ public class MembershipPlan {
     private BigDecimal taxRate; // 18% GST
     private Integer durationDays;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> benefits;
 

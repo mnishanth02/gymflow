@@ -35,7 +35,7 @@ public class Lead {
 
     private UUID assignedToUserId; // user account with staff/manager role context
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<LeadNote> notes;
 

@@ -473,7 +473,7 @@ public class Member {
     private boolean waiverSigned;
     private String waiverUrl;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> tags;
 
@@ -715,17 +715,17 @@ public class Trainer {
     private String email;
     private String phone;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> specializations; // STRENGTH, CARDIO, CROSSFIT, YOGA, PILATES, BOXING
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<Certification> certifications; // {name, documentUrl, verified}
 
     private Integer experienceYears;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> languages;
 
@@ -742,7 +742,7 @@ public class Trainer {
 
     private boolean onboardingCompleted;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, Boolean> onboardingChecklist;
 
@@ -1088,7 +1088,7 @@ public class MembershipPlan {
     private BigDecimal taxRate; // 18% GST
     private Integer durationDays;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> benefits;
 
@@ -1483,7 +1483,7 @@ public class Notification {
     private String subject;
     private String body;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, String> variables;
 
@@ -1535,7 +1535,7 @@ public class MemberGamification {
     @Enumerated(EnumType.STRING)
     private GamificationTier currentTier; // BRONZE, SILVER, GOLD, PLATINUM
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<String> badgesEarned;
 
@@ -1714,7 +1714,7 @@ public class Lead {
 
     private UUID assignedToStaffId;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<LeadNote> notes;
 
@@ -1879,7 +1879,7 @@ public class Gym {
     private String primaryColor;
     private String secondaryColor;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, BusinessHours> businessHours; // day -> {open, close}
 
@@ -1894,7 +1894,7 @@ public class Gym {
 
     private boolean onboardingCompleted;
 
-    @Type(JsonType.class)
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, Boolean> onboardingChecklist;
 
