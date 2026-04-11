@@ -6,8 +6,8 @@
 |-----------|-------|
 | **Product Name** | GymFlow |
 | **Subtitle** | Gym Operations Platform for Single-Gym, Multi-Location, and Franchise Operators |
-| **Version** | 3.3 (Direction Clarified) |
-| **Status** | Final — Direction Clarified |
+| **Version** | 3.4 (Docker-First Delivery Pivot) |
+| **Status** | Final — Docker-First Delivery Confirmed |
 | **Author** | Product Team |
 | **Date** | April 2026 |
 | **Team Size** | Solo Developer (Phase 1), scaling in later phases |
@@ -15,6 +15,12 @@
 ---
 
 ## Table of Contents
+
+### Setup
+
+| File | Description |
+|------|-------------|
+| [00-base-codebase-setup-plan.md](00-base-codebase-setup-plan.md) | Monorepo structure, backend modules, frontend features, Docker Compose, Flyway migrations, CI pipeline, developer quickstart |
 
 ### Foundation
 
@@ -47,4 +53,5 @@
 | [15-security-compliance.md](15-security-compliance.md) | Data Privacy, DPDPA/GDPR, Tax Rules Engine, Security Architecture, Consent Ledger, Incident Response |
 | [16-testing-devops.md](16-testing-devops.md) | Testing Strategy, Environment Strategy, CI/CD Pipeline, OpenAPI contract checks, data lifecycle controls, backup, monitoring, Pre-Sprint Checklist |
 | [17-risk-competitive-analysis.md](17-risk-competitive-analysis.md) | Technical/Market/Operational Risks, updated rollout assumptions, Competitive Analysis vs 15+ competitors |
-| [18-appendix.md](18-appendix.md) | Feature Summary, Key User Stories (US1-US10), clarified decisions log, SA Learning Path, Change Log |
+| [18-appendix.md](18-appendix.md) | Feature Summary, Key User Stories (US1-US10), clarified decisions log, Platform & Delivery Learning Path, Change Log |
+| [impl-plan/design-docker-delivery-model-1.md](impl-plan/design-docker-delivery-model-1.md) | Implementation-plan record for the Docker-first delivery model and deferred Kubernetes adoption |

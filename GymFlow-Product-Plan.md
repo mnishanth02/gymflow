@@ -1,13 +1,15 @@
 # GymFlow — Complete Product Plan
 
+Dont refer this file , instead pls refer  [00-index.md](docs/00-index.md) for the full table of contents and document information. This file contains the detailed product plan for GymFlow, including architecture, tech stack, API design, async communication patterns, data lifecycle management, secrets management, backup and recovery strategies, monitoring and alerting setup, and a pre-sprint checklist for development readiness.
+
 ## Document Information
 
 | Attribute | Value |
 |-----------|-------|
 | **Product Name** | GymFlow (Franchise Edition) |
 | **Subtitle** | Enterprise Gym Franchise Management & Engagement Platform |
-| **Version** | 3.0 (Replanned) |
-| **Status** | Final — Ready for Development |
+| **Version** | 3.4 (Docker-First Delivery Pivot) |
+| **Status** | Final — Docker-First Delivery Confirmed |
 | **Author** | Product Team |
 | **Date** | April 2026 |
 | **Team Size** | Solo Developer (Phase 1), scaling in later phases |
@@ -78,10 +80,11 @@ Indian gym owners and franchise operators face:
 - Gets revenue flowing faster with lower operational overhead
 
 **Cloud-Agnostic Architecture Philosophy:**
-- All infrastructure uses portable, open-source tooling (Kubernetes, Kafka, MinIO, Vault, Prometheus)
+- All infrastructure uses portable, open-source tooling (Docker, Docker Compose, Kafka, MinIO, Vault, Prometheus)
 - Application code uses standard protocols (JDBC, S3 API, Redis protocol, STOMP WebSocket) — zero vendor SDK lock-in
-- Can migrate to any cloud (AWS, GCP, on-prem) by changing only Terraform providers and Helm values
-- Azure is the hosting platform (AKS), not the application platform
+- Can migrate to any cloud (AWS, GCP, on-prem) by reusing the same Docker images, Compose manifests, and standard protocols — with Kubernetes reserved as a later orchestration upgrade if needed
+- Azure is the hosting platform (Linux Docker hosts + managed PostgreSQL), not the application platform
+- Kubernetes is explicitly deferred until after all planned product phases are complete and operational scale justifies the move
 - This approach mirrors how most enterprise applications are built: cloud-hosted but cloud-agnostic
 
 ## Tech Stack Table
@@ -116,36 +119,36 @@ Indian gym owners and franchise operators face:
 | **Validation** | Jakarta Bean Validation + Zod (shared schemas) | Input validation at API boundary |
 | **Security** | Spring Security + OAuth2 Resource Server (WorkOS OIDC) | Standard JWT validation, RBAC middleware |
 | **Async Events** | Spring Application Events (internal) + Apache Kafka (external/durable) | Internal module events via Spring Events, external events (webhooks, notifications) via Kafka from Day 1. PostgreSQL outbox pattern for reliable publishing |
-| **Scheduling** | Spring Scheduler + ShedLock | Cron jobs: expiry checks, churn scoring, report generation. ShedLock prevents duplicate execution on multiple K8s pod replicas |
+| **Scheduling** | Spring Scheduler + ShedLock | Cron jobs: expiry checks, churn scoring, report generation. ShedLock prevents duplicate execution on multiple app containers/instances |
 | **PDF Generation** | Apache PDFBox | GST invoices, settlement reports, waiver PDFs |
 | **Excel/CSV** | Apache POI + OpenCSV | Bulk import/export, report generation |
 | **API Documentation** | SpringDoc OpenAPI 3.1 | Auto-generated Swagger UI from annotations |
 | **Testing** | JUnit 5 + Mockito + Testcontainers | Unit + integration with real PostgreSQL in containers |
 
-### Infrastructure (Cloud-Agnostic on AKS)
+### Infrastructure (Cloud-Agnostic, Docker-First)
 
 | Concern | Technology | Notes |
 |---------|-----------|-------|
-| **Orchestration** | Kubernetes (Azure AKS) | Enterprise-standard container orchestration. AKS provides managed control plane; worker nodes are standard K8s |
+| **Runtime / Orchestration** | Docker Engine + Docker Compose | Single container runtime model across local, CI, dev, staging, and production for Phases 1–4. Kubernetes is deferred until after all planned phases |
 | **Database** | PostgreSQL (Azure Managed — Flexible Server) | Accessed via standard JDBC — portable to any PostgreSQL instance. RLS for multi-tenant, jsonb, full-text search (tsvector + GIN), Flyway migrations |
-| **Caching** | Redis (Bitnami Helm chart in K8s) | Standard Redis protocol — session cache, rate limiting, real-time occupancy counters, WebSocket pub/sub for multi-pod fanout |
-| **Messaging** | Apache Kafka (Strimzi operator, KRaft mode) | Event streaming for payment webhooks, notifications, commission calculations. Topics with consumer groups for fanout. Schema Registry for event evolution |
-| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, gym occupancy push, real-time check-in feed. Redis pub/sub enables multi-pod WebSocket fanout |
-| **File Storage** | MinIO (S3-compatible, Helm chart in K8s) | Invoices (PDF), profile photos, certification docs, export files, waiver PDFs. S3 API = portable to Azure Blob, AWS S3, or GCS with zero code change |
-| **Ingress / TLS** | Nginx Ingress Controller + cert-manager | Standard K8s ingress pattern. Let's Encrypt for free TLS. Rate limiting via annotations (1000 req/min) |
-| **WAF / CDN** | Cloudflare (Free/Pro tier) | DDoS protection, TLS termination, geographic routing, edge caching. Sits in front of AKS ingress |
-| **Secrets** | HashiCorp Vault (Helm chart in K8s) | DB credentials, API keys, payment gateway secrets, encryption keys. Auto-unseal via Azure Key Vault. Spring Cloud Vault for property injection |
+| **Caching** | Redis (Docker Compose service) | Standard Redis protocol — session cache, rate limiting, real-time occupancy counters, WebSocket pub/sub for multi-instance fanout |
+| **Messaging** | Apache Kafka (Docker Compose, KRaft mode) | Event streaming for payment webhooks, notifications, commission calculations. Topics with consumer groups for fanout. Schema Registry for event evolution |
+| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, gym occupancy push, real-time check-in feed. Redis pub/sub enables multi-instance WebSocket fanout |
+| **File Storage** | MinIO (S3-compatible, Docker container) | Invoices (PDF), profile photos, certification docs, export files, waiver PDFs. S3 API = portable to Azure Blob, AWS S3, or GCS with zero code change |
+| **Reverse Proxy / TLS** | Nginx + Cloudflare | Nginx routes traffic to frontend/backend containers. Cloudflare provides WAF, TLS, caching, and edge protection. Origin uses Cloudflare Origin Certificates or Let's Encrypt |
+| **WAF / CDN** | Cloudflare (Free/Pro tier) | DDoS protection, TLS termination, geographic routing, edge caching. Sits in front of the Docker host reverse proxy |
+| **Secrets** | HashiCorp Vault (Docker container) | Dev mode locally, Raft-backed mode in hosted environments. Spring Cloud Vault connects directly for property injection |
 | **Container Registry** | GitHub Container Registry (ghcr.io) | Docker image storage. Free for public repos. Integrated with GitHub Actions CI/CD |
-| **Monitoring** | Prometheus + Grafana (metrics) | APM, custom metrics, dashboards, alerts. Kube-prometheus-stack Helm chart for full K8s observability |
-| **Logging** | Grafana Loki (log aggregation) | Structured log aggregation from all pods. Promtail for log shipping. Grafana for querying |
+| **Monitoring** | Prometheus + Grafana (metrics) | APM, custom metrics, dashboards, alerts. Runs as part of the Docker Compose observability stack |
+| **Logging** | Grafana Loki (log aggregation) | Structured log aggregation from containers. Promtail for log shipping. Grafana for querying |
 | **Tracing** | Grafana Tempo + OpenTelemetry | Distributed tracing via OpenTelemetry SDK in Spring Boot. Tempo for trace storage, Grafana for visualization |
-| **IaC** | Terraform | Cloud-agnostic Infrastructure as Code. AKS cluster, managed PostgreSQL, DNS, Cloudflare — all in Terraform. Helm provider for K8s resources |
+| **Deployment Automation** | GitHub Actions + Docker Compose | Versioned Docker images and Compose files promote changes across dev, staging, and production. Kubernetes manifests are intentionally deferred |
 
 **Local Development Stack (Docker Compose):**
 All infrastructure services run locally via Docker Compose for instant development setup:
 - PostgreSQL 16 + Redis 7 + Kafka (KRaft single-node) + MinIO + Vault (dev mode)
-- Same ports and APIs as production — code runs identically in local and K8s
-- `docker-compose up` → full stack running in < 60 seconds
+- Same ports and APIs as hosted Docker Compose environments — code runs identically in local, CI, and deployed stacks
+- `docker compose up -d` → full stack running in < 60 seconds
 
 ### External Services
 
@@ -164,7 +167,7 @@ All infrastructure services run locally via Docker Compose for instant developme
 
 - **Style:** RESTful — `/api/v1/{resource}` (noun-based)
 - **Auth:** JWT via WorkOS (OAuth2 / OIDC). Spring Security Resource Server validates tokens
-- **Rate Limiting:** Nginx Ingress annotations + Spring Boot Bucket4j — 1000 req/min per API key
+- **Rate Limiting:** Nginx reverse-proxy limits + Spring Boot Bucket4j — 1000 req/min per API key
 - **Versioning:** URL path versioning (`/api/v1/`, `/api/v2/`)
 - **Pagination:** Cursor-based (keyset pagination) for consistent performance
 - **Error Format:** RFC 7807 Problem Details (`application/problem+json`)
@@ -204,66 +207,36 @@ Even in Phase 1 (modular monolith), modules communicate via events for loose cou
 │          Cloudflare WAF + CDN            │
 │       (DDoS, TLS, Edge Caching)          │
 └──────────────┬───────────────────────────┘
-               │
-    ┌──────────┴──────────┐
-    │                     │
-┌───▼──────────┐  ┌───────▼──────────────────┐
-│ Cloudflare   │  │ Nginx Ingress Controller  │
-│ Pages / CDN  │  │ + cert-manager (Let's     │
-│ (React SPA)  │  │  Encrypt TLS)             │
-└──────────────┘  └───────┬──────────────────┘
-                          │
-              ┌───────────▼───────────────────┐
-              │     AKS Kubernetes Cluster     │
-              │ ┌───────────────────────────┐  │
-              │ │    app namespace           │  │
-              │ │ ┌──────────────────────┐   │  │
-              │ │ │ Spring Boot App      │   │  │
-              │ │ │ ┌────────┐ ┌───────┐ │   │  │
-              │ │ │ │Member  │ │Trainer│ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ ├────────┤ ├───────┤ │   │  │
-              │ │ │ │Booking │ │Payment│ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ ├────────┤ ├───────┤ │   │  │
-              │ │ │ │Notif.  │ │Analyt.│ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ ├────────┤ ├───────┤ │   │  │
-              │ │ │ │Gym     │ │CRM    │ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ └────────┘ └───────┘ │   │  │
-              │ │ └──────────────────────┘   │  │
-              │ └───────────────────────────┘  │
-              │                                │
-              │ ┌───────────────────────────┐  │
-              │ │    data namespace          │  │
-              │ │ ┌──────┐ ┌──────┐ ┌─────┐ │  │
-              │ │ │Redis │ │Kafka │ │MinIO│ │  │
-              │ │ │(cache│ │(Stri-│ │(S3  │ │  │
-              │ │ │ +pub/│ │ mzi) │ │stor)│ │  │
-              │ │ │ sub) │ │      │ │     │ │  │
-              │ │ └──────┘ └──────┘ └─────┘ │  │
-              │ └───────────────────────────┘  │
-              │                                │
-              │ ┌───────────────────────────┐  │
-              │ │    platform namespace      │  │
-              │ │ ┌──────────┐ ┌──────────┐ │  │
-              │ │ │Prometheus│ │ Grafana  │ │  │
-              │ │ │+ Loki +  │ │(Dash-    │ │  │
-              │ │ │  Tempo   │ │ boards)  │ │  │
-              │ │ ├──────────┤ ├──────────┤ │  │
-              │ │ │  Vault   │ │ Schema   │ │  │
-              │ │ │(Secrets) │ │ Registry │ │  │
-              │ │ └──────────┘ └──────────┘ │  │
-              │ └───────────────────────────┘  │
-              └───────────────┬───────────────┘
-                              │
-                    ┌─────────▼─────────┐
-                    │ Azure Managed      │
-                    │ PostgreSQL         │
-                    │ (Flexible Server)  │
-                    │ (RLS, jsonb, PITR) │
-                    └────────────────────┘
+         │
+   ┌─────────▼─────────────────────────┐
+   │    Nginx Reverse Proxy            │
+   │   (Docker host / Linux VM)        │
+   └─────────┬─────────────────────────┘
+         │
+   ┌───────────▼─────────────────────────────┐
+   │          Docker Compose Host            │
+   │ ┌─────────────────────────────────────┐ │
+   │ │ app network                         │ │
+   │ │ Frontend Container + Spring Boot    │ │
+   │ │ (Member / Trainer / Booking / CRM)  │ │
+   │ └─────────────────────────────────────┘ │
+   │ ┌─────────────────────────────────────┐ │
+   │ │ data network                        │ │
+   │ │ Redis + Kafka + MinIO              │ │
+   │ └─────────────────────────────────────┘ │
+   │ ┌─────────────────────────────────────┐ │
+   │ │ platform network                    │ │
+   │ │ Vault + Prometheus + Grafana        │ │
+   │ │ Loki + Tempo                        │ │
+   │ └─────────────────────────────────────┘ │
+   └─────────────────────┬───────────────────┘
+             │
+         ┌─────────▼─────────┐
+         │ Azure Managed      │
+         │ PostgreSQL         │
+         │ (Flexible Server)  │
+         │ (RLS, jsonb, PITR) │
+         └────────────────────┘
 
 External Services:
 ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
@@ -276,7 +249,7 @@ Real-time (WebSocket):
 │ Spring WebSocket (STOMP over SockJS)     │
 │ ←── Spring Boot pushes KPIs             │
 │ ──► React SPA receives live updates      │
-│ Redis pub/sub enables multi-pod fanout   │
+│ Redis pub/sub enables multi-instance fanout │
 └──────────────────────────────────────────┘
 ```
 
@@ -2067,6 +2040,7 @@ These cross-cutting features support all modules.
 | **Target** | 5–10 beta gyms |
 | **Goal** | Revenue-generating product: members, billing, check-in, dashboard |
 | **Architecture** | Modular monolith (Spring Boot) |
+| **Deployment** | Docker Engine + Docker Compose across local, CI, dev, staging, and production |
 | **Features** | ~35 features |
 | **Timeline Risk** | HIGH — 35 features is ambitious for solo dev. Scope cuts to Phase 1b recommended if slipping past Month 5. Priority cuts: M1.2 Bulk Import, M4.4 Auto Splits, M7.2 WebSocket→Polling |
 
@@ -2074,7 +2048,7 @@ These cross-cutting features support all modules.
 
 | Sprint | Focus | Deliverables |
 |--------|-------|-------------|
-| **Sprint 1–2** | Foundation & Auth | Maven multi-module monorepo setup, Spring Boot app with module packages, PostgreSQL schema + Flyway migrations + RLS, WorkOS OAuth2/OIDC integration, RBAC middleware (6 roles), React + Vite project with TanStack Router, basic layout (sidebar, header, auth flow), AKS cluster + PostgreSQL + Redis + Kafka + MinIO provisioned (Terraform + Helm), GitHub Actions CI/CD pipeline |
+| **Sprint 1–2** | Foundation & Auth | Maven multi-module monorepo setup, Spring Boot app with module packages, PostgreSQL schema + Flyway migrations + RLS, WorkOS OAuth2/OIDC integration, RBAC middleware (6 roles), React + Vite project with TanStack Router, basic layout (sidebar, header, auth flow), Dockerfiles + Docker Compose stack for app/support services, Nginx reverse proxy, GitHub Actions CI/CD pipeline |
 | **Sprint 3–4** | Member Management | M1.1 Member CRUD + validation, M1.2 Bulk Import (CSV/XLSX), M1.3 Search & Filtering (PG FTS + GIN), M1.4 Status Management + auto-expiry scheduler, M1.5 Check-in/Check-out (QR + phone), M1.6 Access Control, MembershipPlan CRUD, Gym entity + M7.6 Gym Settings |
 | **Sprint 5–6** | Billing & Payments | M4.1 Razorpay Integration (OAuth + webhooks + Kafka), M4.3 Payment Collection, M4.4 Commission Splits (Razorpay Route), M4.5 GST Invoicing (PDF gen + email), M4.6 Payment Status Tracking, M4.8 Cash/Offline Entry, Payment + Invoice + InvoiceLineItem entities |
 | **Sprint 7–8** | Booking + Trainers + Notifications | M2.1 Trainer Profiles, M2.3 Commission Config, M2.4 Trainer Status, M3.1 PT Session Booking, M3.2 Trainer Availability, M3.3 Booking Confirmation (SMS + Email + WhatsApp), M5.1 SMS (MSG91), M5.2 Email (SendGrid), M5.3 WhatsApp (MSG91/Gupshup), Notification entity |
@@ -2136,6 +2110,8 @@ These cross-cutting features support all modules.
 
 **⚠️ Hiring Dependency:** Phase 2 scope (40+ features + microservice extraction + full Kafka consumer migration) requires at minimum 2–3 additional developers. Solo developer cannot sustain this pace while also supporting Phase 1 customers. Budget for first hire by end of Phase 1b.
 
+**Deployment Note:** All roadmap phases remain Docker-first. Kubernetes is intentionally deferred until after Phase 4, once product scope is stable and operational scale clearly requires container orchestration.
+
 ---
 
 ## Phase 3: Enterprise & Native App (~4–5 months)
@@ -2193,7 +2169,7 @@ These cross-cutting features support all modules.
 | **SMS** | MSG91 | DLT-compliant SMS for India, delivery tracking | 1 |
 | **WhatsApp** | MSG91 / Gupshup (WhatsApp Business API) | Rich notifications, booking confirmations, payment receipts | 1 |
 | **Push** | Firebase Cloud Messaging | PWA web push notifications | 1 |
-| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, occupancy counter. Multi-pod fanout via Redis | 1 |
+| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, occupancy counter. Multi-instance fanout via Redis | 1 |
 | **Storage** | MinIO (S3-compatible) | Invoices, photos, waivers, exports. Portable to any S3/Blob provider | 1 |
 | **Monitoring** | Prometheus + Grafana + Loki + Tempo | Metrics, dashboards, log aggregation, distributed tracing via OpenTelemetry | 1 |
 | **Door Locks** | HID, ZKTeco (REST API) | Smart access control for check-in (optional) | 1 |
@@ -2305,7 +2281,7 @@ These cross-cutting features support all modules.
 - **DPDPA 2023 Compliance (India):**
   - Explicit consent capture during member registration
   - Purpose limitation (data used only for stated gym management purposes)
-  - Data localization (AKS deployed in Azure India regions: Central India, South India)
+  - Data localization (production Docker hosts and managed data stores deployed in Azure India regions: Central India, South India)
   - Right to erasure (member data deletion on request within 30 days)
   - Right to data portability (export member data in standard format)
   - Data Processing Agreement (DPA) for each gym
@@ -2422,23 +2398,23 @@ public class TrainerTaxTracking {
 
 ### Network Topology
 
-All services run within the AKS cluster with Kubernetes Network Policies enforcing isolation. No internal service is directly internet-accessible. Only the Nginx Ingress Controller receives external traffic (via Cloudflare).
+All services run on Docker hosts with isolated Docker networks and host-level firewall rules enforcing separation. No internal service is directly internet-accessible. Only the Nginx reverse proxy receives external traffic (via Cloudflare).
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│              AKS Kubernetes Cluster                  │
+│                Docker Compose Host                   │
 │                                                      │
 │  ┌──────────────────┐  ┌──────────────────────────┐ │
-│  │  app namespace    │  │  data namespace           │ │
-│  │  (Spring Boot     │──│  (Redis, Kafka,           │ │
-│  │   Pods)           │  │   MinIO — K8s Services)   │ │
+│  │   app network     │  │   data network            │ │
+│  │  (Spring Boot,    │──│  (Redis, Kafka,           │ │
+│  │   Frontend)       │  │   MinIO)                  │ │
 │  └──────────────────┘  └──────────────────────────┘ │
 │                                                      │
 │  ┌──────────────────┐  ┌──────────────────────────┐ │
-│  │  platform ns      │  │  ingress namespace        │ │
-│  │  (Vault,          │  │  (Nginx Ingress           │ │
-│  │   Prometheus,     │  │   Controller +            │ │
-│  │   Grafana)        │  │   cert-manager)           │ │
+│  │ platform network  │  │ edge network              │ │
+│  │ (Vault,           │  │ (Nginx Reverse Proxy)     │ │
+│  │  Prometheus,      │  │ Only public listener)     │ │
+│  │  Grafana, Loki)   │  │                            │ │
 │  └──────────────────┘  └────────────┬─────────────┘ │
 └─────────────────────────────────────┼───────────────┘
                                       │ Only public entry point
@@ -2449,20 +2425,20 @@ All services run within the AKS cluster with Kubernetes Network Policies enforci
                                       │
                         ┌─────────────▼─────────────┐
                         │ Azure Managed PostgreSQL   │
-                        │ (Private Link to AKS VNet) │
+                        │ (Private networking /      │
+                        │  allowlisted host access)  │
                         └───────────────────────────┘
 ```
 
-**Kubernetes Network Policies:**
-- **app namespace → data namespace:** Allowed (app pods can reach Redis, Kafka, MinIO)
-- **app namespace → platform namespace:** Allowed (app pods can reach Vault for secrets)
-- **data namespace → app namespace:** Denied (data services don't initiate connections to app)
-- **ingress namespace → app namespace:** Allowed (Nginx routes traffic to Spring Boot pods)
-- **Default deny all:** Every namespace has a default-deny NetworkPolicy. Only explicitly allowed traffic flows.
-- **PostgreSQL:** Azure Private Link endpoint — accessible only from AKS VNet, no public internet access
-- **Vault:** ClusterIP service, accessible only from app namespace via NetworkPolicy
-- **Kafka:** ClusterIP service, no external listeners. Only app pods produce/consume
-- **MinIO:** ClusterIP service, app namespace access only. CDN (Cloudflare) serves public URLs via a pre-signed URL pattern
+**Docker Network Segmentation & Host Firewall Rules:**
+- **edge network → app network:** Allowed (Nginx routes traffic to frontend and Spring Boot containers)
+- **app network → data/platform networks:** Allowed (application reaches Redis, Kafka, MinIO, Vault, Prometheus endpoints as needed)
+- **data/platform networks → public internet:** Denied by default unless explicitly required
+- **No published ports for internal services:** Redis, Kafka, MinIO admin endpoints, Vault, Prometheus, Loki, and Tempo stay private to Docker networks
+- **PostgreSQL:** Private networking or host-IP allowlisting only — no public internet access
+- **Vault:** Internal-only service, reachable from the app network with environment-scoped Vault policies
+- **Kafka:** Internal listeners only; producers/consumers run from application containers
+- **MinIO:** Internal admin/API exposure only; public access uses pre-signed URLs or controlled reverse-proxy paths
 
 ### Consent Ledger (DPDPA/GDPR Compliance)
 
@@ -2549,8 +2525,8 @@ Indian law requires 8-year financial record retention, but DPDPA grants right to
 - **Image scanning:** Trivy vulnerability scanning in CI pipeline on every push + GitHub Container Registry (ghcr.io) for storage
 - **SBOM:** Generate Software Bill of Materials for each release
 - **Dependency scanning:** OWASP dependency-check in CI pipeline (already planned)
-- **Egress control:** Kubernetes NetworkPolicy egress rules — whitelist outbound destinations (Razorpay, SendGrid, MSG91, WorkOS, Cloudflare)
-- **Secrets:** Never bake secrets into images — inject via HashiCorp Vault Agent Sidecar + K8s secrets
+- **Egress control:** Host firewall rules and Docker network isolation — whitelist outbound destinations (Razorpay, SendGrid, MSG91, WorkOS, Cloudflare)
+- **Secrets:** Never bake secrets into images — fetch from HashiCorp Vault at application startup or mount environment-specific secrets generated outside source control
 
 ### Audit Log PII Protection
 
@@ -2592,36 +2568,39 @@ Indian law requires 8-year financial record retention, but DPDPA grants right to
 
 ## Environment Strategy
 
-| Environment | Purpose | Database | K8s Config | URL |
-|-------------|---------|----------|------------|-----|
-| **local** | Developer machine | Docker Compose (PostgreSQL + Redis + Kafka + MinIO + Vault dev mode) | N/A | localhost:3000 (FE), localhost:8080 (BE) |
-| **dev** | Integration testing | Azure Managed PostgreSQL (Burstable B1ms) | AKS: 1 node (Standard_B2s), namespace: `gymflow-dev` | dev.gymflow.in |
-| **staging** | QA, pre-production | Azure Managed PostgreSQL (Burstable B2ms) | AKS: 2 nodes (Standard_B2ms), namespace: `gymflow-staging` | staging.gymflow.in |
-| **production** | Live traffic | Azure Managed PostgreSQL (GP D2ds_v5, HA) | AKS: 3+ nodes (Standard_D2s_v5), HPA: min 2, max 10 pods | app.gymflow.in |
+| Environment | Purpose | Database | Deployment Model | URL |
+|-------------|---------|----------|------------------|-----|
+| **local** | Developer machine | Docker Compose (PostgreSQL + Redis + Kafka + MinIO + Vault dev mode) | Docker Compose on localhost | localhost:3000 (FE), localhost:8080 (BE) |
+| **dev** | Integration testing | Azure Managed PostgreSQL (Burstable B1ms) | Single Linux VM with Docker Compose, Nginx reverse proxy, GHCR image pulls | dev.gymflow.in |
+| **staging** | QA, pre-production | Azure Managed PostgreSQL (Burstable B2ms) | Single Linux VM with Docker Compose and production-like configuration | staging.gymflow.in |
+| **production** | Live traffic | Azure Managed PostgreSQL (GP D2ds_v5, HA) | Hardened Linux Docker host(s) with Docker Compose, Nginx reverse proxy, and standby rollback path | app.gymflow.in |
 
-## CI/CD Pipeline (GitHub Actions)
+## CI/CD Pipeline (GitHub Actions + Docker Compose)
 
 ```
 PR opened/updated:
   → Lint (ESLint + Checkstyle)
   → Unit Tests (JUnit 5 + Vitest)
   → Integration Tests (Testcontainers)
-  → Build Docker image (test only)
+  → Build frontend + backend Docker images (test only)
+  → Run Docker Compose smoke stack
   → Security scan (OWASP dependency-check)
 
 Merge to main:
   → All above +
-  → Docker Build → Trivy scan → Push to GitHub Container Registry (ghcr.io)
-  → Auto-deploy to dev environment
+  → Docker Build → Trivy scan → Push versioned images to GitHub Container Registry (ghcr.io)
+  → Auto-deploy to dev via SSH (`docker compose pull && docker compose up -d`)
+  → Post-deploy smoke tests
   → Run E2E tests (Playwright against dev)
 
 Release tag (v*):
   → Deploy to staging
   → Run full E2E + load tests
   → Manual approval gate
-  → Blue/Green deploy to production (K8s rolling update with readiness gates: canary 10% → 50% → 100%)
+  → Blue/Green Docker Compose deploy to production (standby compose project / alternate upstream)
+  → Switch Nginx upstream after smoke tests pass
   → Post-deploy smoke tests
-  → Rollback if smoke tests fail
+  → Rollback by restoring previous image tag + upstream if smoke tests fail
 ```
 
 ## Database Migrations
@@ -2636,22 +2615,21 @@ Release tag (v*):
 ## Secrets Management
 
 - **HashiCorp Vault** for all secrets (DB credentials, API keys, payment secrets, encryption keys)
-- **Vault Agent Sidecar Injector** auto-injects secrets into pod environment / mounted files
-- **Spring Cloud Vault** auto-loads Vault secrets as application properties at startup
-- **Auto-unseal:** Vault auto-unseal configured via Azure Key Vault (the only Azure-specific dependency — used solely for Vault unseal keys)
-- **Zero secrets in code, config files, or K8s manifests** — all externalized to Vault
+- **Spring Cloud Vault** auto-loads Vault secrets as application properties at startup over the private Docker network
+- **Hosted mode:** Vault runs as a Docker service with Raft storage; local development uses Vault dev mode
+- **Zero secrets in code, config files, or committed Compose manifests** — all externalized to Vault
 - **Secret rotation:** API keys rotated quarterly via Vault dynamic secrets, DB passwords rotated monthly (Vault database secrets engine)
-- **Vault policies:** Least-privilege — each K8s service account maps to a Vault policy granting access only to required secret paths
+- **Vault policies:** Least-privilege — each environment/service gets a dedicated Vault policy granting access only to required secret paths
 
 ## Backup & Recovery
 
 - **PostgreSQL:** Azure managed automated backups, 35-day retention, Point-in-Time Restore (PITR)
 - **MinIO:** Bucket versioning enabled for invoices, erasure coding for durability, lifecycle policies for cleanup
 - **Kafka:** Topic retention = 7 days for replay. Consumer offsets in Kafka. Critical events also persisted in PostgreSQL outbox table
-- **Vault:** Raft integrated storage with automatic snapshots, unseal keys backed up in Azure Key Vault
-- **K8s Cluster:** Velero for cluster backup/restore (PVs, configs, namespaces). Daily snapshots to MinIO backup bucket
-- **Disaster Recovery:** PostgreSQL geo-redundant backups. MinIO data replicated across availability zones. AKS cluster can be recreated from Terraform + Helm in < 1 hour
-- **RTO:** < 1 hour (Terraform apply + Helm install + restore DB + restore MinIO)
+- **Vault:** Raft integrated storage with scheduled snapshots and secure recovery key storage
+- **Docker Hosts:** OS snapshots + encrypted backups of Docker volumes and environment configuration; Compose files versioned in Git
+- **Disaster Recovery:** PostgreSQL geo-redundant backups. MinIO data replicated across availability zones. Docker hosts can be rebuilt, images re-pulled from GHCR, and services restored via Docker Compose
+- **RTO:** < 2 hours (provision replacement host, install Docker, restore DB/MinIO/Vault, run Docker Compose)
 - **RPO:** < 5 minutes (PostgreSQL continuous backup), < 1 hour (MinIO, Kafka topic retention)
 
 ## Monitoring & Alerting
@@ -2662,7 +2640,7 @@ Release tag (v*):
 | API latency (p95) | > 2 seconds for 5 min | Email |
 | Payment webhook failures | > 3 in 10 min | Email + SMS (critical) |
 | DB CPU utilization | > 80% for 15 min | Email |
-| Pod restarts (CrashLoopBackOff) | > 2 in 10 min | Email + Slack (via Alertmanager) |
+| Container restarts / unhealthy services | > 2 in 10 min | Email + Slack (via Alertmanager) |
 | Disk usage | > 85% | Email |
 | SSL certificate expiry | < 30 days | Email |
 
@@ -2676,13 +2654,13 @@ These tasks must be completed BEFORE Sprint 1 begins. They involve external depe
 | 2 | **WhatsApp Template Registration** — Submit message templates for approval (booking confirmation, payment receipt, expiry reminder, session confirmation). Each template takes 1–3 business days. | 1–2 weeks (after #1) | Founder | ⬜ Not Started |
 | 3 | **DLT Registration** — Register sender ID and SMS templates on TRAI DLT platform. Required for all Indian SMS. MSG91 can assist. | 1–2 weeks | Founder | ⬜ Not Started |
 | 4 | **Razorpay Account** — Create Razorpay account, complete KYC verification, enable Route (for commission splits), get test API keys. | 1–2 weeks | Founder | ⬜ Not Started |
-| 5 | **Azure Subscription + AKS Cluster** — Set up Azure subscription, configure billing alerts, provision AKS cluster (Terraform), install Nginx Ingress + cert-manager. | 1–3 days | Dev | ⬜ Not Started |
-| 6 | **Infrastructure (Terraform + Helm)** — Provision dev environment: AKS cluster, Managed PostgreSQL, Helm charts for Redis, Kafka (Strimzi), MinIO, Vault, Prometheus/Grafana/Loki/Tempo stack. | Sprint 1 deliverable | Dev | ⬜ Not Started |
+| 5 | **Azure Subscription + Docker Hosts** — Set up Azure subscription, configure billing alerts, provision dev/staging Linux VMs, install Docker Engine, Docker Compose, and Nginx. | 1–3 days | Dev | ⬜ Not Started |
+| 6 | **Infrastructure (Docker Compose Stack)** — Provision dev environment: Managed PostgreSQL, Docker Compose services for Redis, Kafka, MinIO, Vault, Prometheus/Grafana/Loki/Tempo stack, and GHCR authentication. | Sprint 1 deliverable | Dev | ⬜ Not Started |
 | 7 | **WorkOS Account** — Create WorkOS account, configure OIDC application, set up test organization and roles. | 1–2 days | Dev | ⬜ Not Started |
 | 8 | **SendGrid Account** — Create account directly, verify sender domain, set up API key. | 1 day | Dev | ⬜ Not Started |
 | 9 | **MSG91 Account** — Create account, configure DLT sender ID, get API credentials. | 1–2 days | Dev | ⬜ Not Started |
 | 10 | **Domain & DNS** — Register gymflow.in, configure DNS for dev/staging/prod subdomains, set up SSL certificates. | 1–2 days | Dev | ⬜ Not Started |
-| 11 | **GitHub Repository** — Create monorepo, configure branch protection, set up GitHub Actions CI/CD skeleton. | 1 day | Dev | ⬜ Not Started |
+| 11 | **GitHub Repository** — Create monorepo, configure branch protection, set up GitHub Actions CI/CD skeleton for Docker build/test/deploy. | 1 day | Dev | ⬜ Not Started |
 | 12 | **Legal Entity** — Establish business entity (LLP or Pvt Ltd) for Razorpay merchant account and GST registration. | 2–4 weeks | Founder | ⬜ Not Started |
 
 **Critical Path Items:** #1, #2, #3, #4, and #12 have external dependencies and should be started **immediately** (2–4 weeks before Sprint 1).
@@ -2696,14 +2674,14 @@ These tasks must be completed BEFORE Sprint 1 begins. They involve external depe
 | Risk | Impact | Probability | Mitigation |
 |------|--------|-------------|------------|
 | Payment gateway failures | High | Low | Retry logic (4 attempts), webhook dead-letter queue, manual cash entry fallback |
-| Data breaches | Critical | Low | AES-256 encryption, Cloudflare WAF, HashiCorp Vault, RLS isolation, K8s Network Policies, SOC 2 audit |
+| Data breaches | Critical | Low | AES-256 encryption, Cloudflare WAF, HashiCorp Vault, RLS isolation, Docker network segmentation + host firewall, SOC 2 audit |
 | PostgreSQL scaling limits | Medium | Low | Read replicas for analytics, connection pooling (PgBouncer), query optimization |
-| K8s/infrastructure complexity | Medium | Medium | Helm charts for reproducibility, Terraform for infra-as-code, runbooks for common ops, Velero for cluster backup/restore |
+| Docker/host operations complexity | Medium | Medium | Versioned Docker Compose files, immutable image tags, host hardening baseline, backup/restore runbooks |
 | Internet outage at gym | Medium | Medium | PWA offline mode for check-in, cached member data, sync on reconnect |
 | Single point of failure (solo dev) | High | Medium | Comprehensive documentation, IaC (reproducible infra), automated CI/CD |
-| Kafka operational overhead | Medium | Medium | Strimzi operator automates broker management, KRaft mode eliminates ZooKeeper, topic auto-creation disabled (explicit only), consumer lag monitoring via Prometheus |
-| Vault unseal/bootstrap failure | Medium | Low | Auto-unseal via Azure Key Vault, backup unseal keys in secure offline storage, Vault HA with Raft storage |
-| K8s cluster upgrade failures | Medium | Low | AKS managed upgrades with PodDisruptionBudgets, blue-green node pool strategy, Velero pre-upgrade backups |
+| Kafka operational overhead | Medium | Medium | Compose-managed KRaft brokers, topic auto-creation disabled (explicit only), consumer lag monitoring via Prometheus |
+| Vault bootstrap / recovery failure | Medium | Low | Raft snapshots, secure recovery key storage, documented restore runbooks, optional cloud auto-unseal later if needed |
+| Docker host patching / release drift | Medium | Low | Blue/green Compose deploys, regular patch windows, image pinning, host snapshots before major upgrades |
 
 ## Market Risks
 
@@ -2854,7 +2832,7 @@ Mindbody, Glofox (ABC Fitness), GymMaster, Zen Planner, PushPress, Wodify, EZFac
 |---|----------|-----------|
 | 1 | Remove ALL AI/CV/face-recognition features | User directive. Removes biometric compliance burden, simplifies scope massively |
 | 2 | Spring Boot modular monolith first, microservices later | Solo developer cannot manage 10+ services. Clean modules enable extraction at scale |
-| 3 | Cloud-agnostic architecture on Azure hosting | SA learning goal. Use portable open-source tooling (K8s, Kafka, Vault, MinIO, Prometheus). Azure provides AKS hosting and managed PostgreSQL only. No Azure-specific SDKs in application code |
+| 3 | Cloud-agnostic, Docker-first hosting | Solo-developer friendly runtime model. Use portable open-source tooling (Docker, Docker Compose, Kafka, Vault, MinIO, Prometheus) across all planned phases. Azure provides Linux hosts and managed PostgreSQL only. No Azure-specific SDKs in application code |
 | 4 | React SPA (not SSR/Next.js) | Dashboard is auth-protected, no SEO needed. Spring Boot owns API. Simpler architecture |
 | 5 | PostgreSQL over Convex | No vendor lock-in, SQL querying power, RLS for multi-tenant, full-text search, jsonb flexibility |
 | 6 | WhatsApp as P0 notification channel | India market requires it — 500M+ users. Primary engagement and transaction channel |
@@ -2865,57 +2843,56 @@ Mindbody, Glofox (ABC Fitness), GymMaster, Zen Planner, PushPress, Wodify, EZFac
 | 11 | Flyway for migrations | SQL-first, simpler than Liquibase, widely adopted with Spring Boot |
 | 12 | Cursor-based pagination | Consistent performance at scale vs. offset pagination |
 | 13 | Apache Kafka for external events from Day 1 | Payment webhooks, notifications need reliable processing with DLTs and replay. Kafka provides durable event log, Schema Registry for evolution, consumer groups for fanout. PostgreSQL outbox pattern prevents dual-write |
-| 14 | Terraform for IaC | Cloud-agnostic, most widely used IaC tool. Works with any provider. Helm provider for K8s resources. Enables future multi-cloud or on-prem migration |
-| 15 | HashiCorp Vault for secrets management | Enterprise standard. Runs in K8s via Helm. Dynamic secrets, audit logging, fine-grained policies. Auto-unseal via Azure Key Vault (only Azure-specific dependency) |
-| 16 | MinIO for object storage | S3-compatible API. Application code uses AWS S3 SDK — can swap to Azure Blob, AWS S3, or GCS with zero code change. Runs in K8s |
-| 17 | Prometheus + Grafana + Loki + Tempo for observability | Full CNCF observability stack. Prometheus for metrics, Grafana for dashboards, Loki for logs, Tempo for traces. OpenTelemetry SDK in Spring Boot |
-| 18 | Nginx Ingress + Cloudflare for edge | Nginx Ingress is the standard K8s ingress controller. Cloudflare adds WAF, DDoS protection, CDN, and edge caching that Nginx alone doesn't provide |
-| 19 | Kubernetes (AKS) over Azure Container Apps | AKS provides full K8s control for SA learning. Enterprise-standard orchestration. Helm charts, Network Policies, HPA, PDB — skills that transfer to any K8s environment |
-| 20 | Spring WebSocket (STOMP) over Azure SignalR | Built into Spring Boot, no external service dependency. Redis pub/sub handles multi-pod fanout. Standard STOMP protocol — any WebSocket client works |
+| 14 | Docker Compose for environment orchestration | Same container model across local, CI, dev, staging, and production with minimal ops overhead. Clean migration path to Kubernetes later if scale demands it |
+| 15 | HashiCorp Vault for secrets management | Enterprise standard. Runs as a Docker service in hosted environments and in dev mode locally. Dynamic secrets, audit logging, fine-grained policies |
+| 16 | MinIO for object storage | S3-compatible API. Application code uses AWS S3 SDK — can swap to Azure Blob, AWS S3, or GCS with zero code change. Runs as a Docker service |
+| 17 | Prometheus + Grafana + Loki + Tempo for observability | Full CNCF observability stack, initially deployed via Docker Compose. OpenTelemetry SDK in Spring Boot |
+| 18 | Nginx reverse proxy + Cloudflare for edge | Nginx handles container routing and origin traffic. Cloudflare adds WAF, DDoS protection, CDN, and edge caching |
+| 19 | Defer Kubernetes until post-roadmap scale-up | Docker Compose is sufficient for Phases 1–4. Kubernetes is introduced only after all planned phases are complete and scale/operations clearly require it |
+| 20 | Spring WebSocket (STOMP) over managed realtime services | Built into Spring Boot, no external service dependency. Redis pub/sub handles multi-instance fanout. Standard STOMP protocol — any WebSocket client works |
 | 21 | PostgreSQL Outbox Pattern for event reliability | Prevents dual-write problem (DB commit + Kafka publish). Events written to outbox table in same transaction, then polled/streamed to Kafka. Guarantees at-least-once delivery |
 
 ---
 
-# PART 17: SOLUTION ARCHITECT LEARNING PATH
+# PART 17: PLATFORM & DELIVERY LEARNING PATH
 
-This project is intentionally built as a Solution Architect learning exercise. Each technology choice maps to enterprise SA competency areas.
+This project is intentionally built as a practical platform-learning exercise. The focus for Phases 1–4 is Docker-first delivery, release engineering, secure operations, and portable infrastructure basics. Kubernetes becomes a later upgrade once the product roadmap is complete.
 
 ## Technology → SA Competency Matrix
 
-| Technology | SA Competency Area | What You'll Learn | Certification Path |
-|------------|-------------------|-------------------|-------------------|
-| **Kubernetes (AKS)** | Container Orchestration & Cloud Infrastructure | Pod lifecycle, Services, Ingress, HPA, PDB, Network Policies, RBAC, namespace isolation, Helm charts, cluster operations | CKA (Certified Kubernetes Administrator), CKAD (Certified Kubernetes Application Developer) |
+| Technology | Competency Area | What You'll Learn | Certification / Outcome |
+|------------|-----------------|-------------------|-------------------------|
+| **Docker + Docker Compose** | Containerization & Delivery | Multi-stage builds, Compose networking, health checks, image tagging, release promotion, service dependency management | Strong container delivery fundamentals |
 | **Apache Kafka** | Event-Driven Architecture & Messaging | Topics, partitions, consumer groups, exactly-once semantics, Schema Registry, outbox pattern, DLT, replay, back-pressure | Confluent Certified Developer for Apache Kafka |
-| **Terraform** | Infrastructure as Code | HCL, providers, state management, modules, workspaces, plan/apply lifecycle, remote state, drift detection | HashiCorp Certified: Terraform Associate |
-| **HashiCorp Vault** | Secrets Management & Security | Dynamic secrets, policies, auth methods, transit encryption, auto-unseal, audit logging, K8s integration | HashiCorp Certified: Vault Associate |
+| **HashiCorp Vault** | Secrets Management & Security | Dynamic secrets, policies, auth methods, transit encryption, audit logging, container integration | HashiCorp Certified: Vault Associate |
 | **Prometheus + Grafana** | Observability & Monitoring | PromQL, recording rules, alerting rules, Alertmanager, Grafana dashboards, SLOs/SLIs, log aggregation, distributed tracing | Prometheus Certified Associate (PCA) |
 | **PostgreSQL + RLS** | Database Architecture | Row-Level Security, connection pooling, query optimization, indexing strategies, PITR, replication, Flyway migrations | — |
 | **Spring Boot** | Enterprise Application Architecture | Modular monolith, DDD boundaries, event-driven design, security, caching, async processing, testing strategies | Spring Professional Certification |
 | **MinIO (S3)** | Storage Architecture | Object storage patterns, S3 API, bucket policies, lifecycle rules, CDN integration, pre-signed URLs | AWS Certified Solutions Architect (S3 knowledge transfers) |
-| **Nginx Ingress** | Networking & Load Balancing | Ingress rules, TLS termination, rate limiting, path-based routing, health checks, connection draining | — |
-| **Docker** | Containerization | Multi-stage builds, distroless images, layer optimization, security scanning, SBOM generation | — |
-| **GitHub Actions** | CI/CD & DevOps | Pipeline design, matrix builds, caching, secrets management, deployment strategies, artifact management | GitHub Actions Certification |
+| **Nginx + Cloudflare** | Networking & Edge Delivery | Reverse proxy routing, TLS, caching, WAF layering, rate limiting, origin protection | Strong edge/networking operations skills |
+| **GitHub Actions** | CI/CD & DevOps | Pipeline design, matrix builds, caching, secrets management, Docker build/test/deploy workflows, artifact management | GitHub Actions Certification |
+| **Kubernetes (Post-Phase 4)** | Future Orchestration Upgrade | Migration planning from Compose to Kubernetes, workload decomposition, manifests, scaling, and operational tradeoffs | CKAD / CKA later, when migration begins |
 
 ## Learning Phases Aligned with Development
 
-| Sprint | SA Skills Learned | Key Milestones |
-|--------|-------------------|---------------|
-| **Sprint 1 (Infra Foundation)** | Terraform (AKS provisioning), K8s basics (namespaces, pods, services), Helm (chart installation), Vault (setup + Spring integration), Docker (multi-stage builds) | AKS cluster running, all platform services deployed, CI/CD pipeline operational |
-| **Sprint 2 (App Foundation)** | K8s deployments + services, Ingress + TLS, PostgreSQL RLS, Spring Security + RBAC | Spring Boot app running in K8s, auth working, database with RLS |
-| **Sprint 3–4 (Features)** | K8s HPA (scaling), Prometheus (custom metrics), Grafana (dashboards), MinIO (file uploads) | Member management live, first custom Grafana dashboard |
-| **Sprint 5–6 (Payments)** | Kafka (producers/consumers), Outbox pattern, Schema Registry, Vault dynamic secrets | Payment webhooks flowing through Kafka, secrets rotated via Vault |
-| **Sprint 7–8 (Notifications)** | Kafka consumer groups (fanout), WebSocket (STOMP), Redis pub/sub, Loki (log aggregation) | Multi-channel notifications via Kafka, live dashboard via WebSocket |
-| **Sprint 9–10 (Polish)** | Tempo (distributed tracing), K8s Network Policies (security), PDB (availability), Velero (backups) | Full observability, production-grade security, disaster recovery tested |
+| Sprint | Platform Skills Learned | Key Milestones |
+|--------|-------------------------|---------------|
+| **Sprint 1 (Infra Foundation)** | Docker Compose environment design, Nginx reverse proxy, Vault setup + Spring integration, Docker multi-stage builds, GitHub Actions basics | Local stack running, first hosted Docker environment deployed, CI/CD pipeline operational |
+| **Sprint 2 (App Foundation)** | Compose-based app deployment, PostgreSQL RLS, Spring Security + RBAC | Spring Boot app running via Docker Compose, auth working, database with RLS |
+| **Sprint 3–4 (Features)** | Prometheus custom metrics, Grafana dashboards, MinIO file handling, health checks | Member management live, first custom Grafana dashboard |
+| **Sprint 5–6 (Payments)** | Kafka producers/consumers, Outbox pattern, Schema Registry, Vault secret rotation | Payment webhooks flowing through Kafka, secrets managed via Vault |
+| **Sprint 7–8 (Notifications)** | Kafka consumer groups (fanout), WebSocket (STOMP), Redis pub/sub, Loki log aggregation | Multi-channel notifications via Kafka, live dashboard via WebSocket |
+| **Sprint 9–10 (Polish)** | Tempo distributed tracing, backup/restore drills, host hardening, blue/green Docker releases | Full observability, production-grade release workflow, disaster recovery tested |
 
 ## Recommended Certification Timeline
 
-| Month | Certification | Prep Strategy |
-|-------|--------------|---------------|
-| Month 3 | **CKAD** (Kubernetes Application Developer) | You'll have 3 months of hands-on K8s experience by then |
-| Month 5 | **Terraform Associate** | Terraform will be second nature after provisioning all environments |
-| Month 7 | **Vault Associate** | Solid Vault experience from secret management throughout development |
-| Month 9 | **CKA** (Kubernetes Administrator) | Deeper K8s operations knowledge from running production |
-| Month 12 | **Confluent Kafka Developer** | After Phase 2 microservice extraction with full Kafka usage |
+| Month | Certification / Milestone | Prep Strategy |
+|-------|---------------------------|---------------|
+| Month 3 | **GitHub Actions / Docker delivery fluency** | By then you'll have built and shipped the app through Docker-first CI/CD repeatedly |
+| Month 5 | **Vault Associate** | Solid Vault experience from secret management throughout development |
+| Month 7 | **Prometheus Certified Associate** | Good timing after building metrics, dashboards, and alerting into the stack |
+| Month 9 | **Confluent Kafka Developer** | By then Kafka-based payment and notification flows should be second nature |
+| Post-Phase 4 | **CKAD / CKA (optional)** | Start only when the Kubernetes migration program begins |
 
 ---
 
@@ -2928,8 +2905,9 @@ This project is intentionally built as a Solution Architect learning exercise. E
 | 3.0 | **Complete replan:** Removed ALL AI/CV features. New tech stack (React+Vite SPA, Spring Boot, Azure). Added 25+ competitor features. Added 7 missing data models. Revised roadmap for solo developer. Added DPDPA compliance. Added testing strategy, DevOps, competitive analysis. Fixed consistency issues. | Apr 2026 — Major rewrite based on competitive research + architecture redesign |
 | 3.1 | **Multi-model review (5 AI models: Opus 4.6, Sonnet 4.6, GPT Codex 5.3, GPT 5.4, Haiku 4.5).** 22 critical issues fixed: (1) All timestamps → Instant/UTC, (2) `age` → `dateOfBirth`, (3) Added UserAccount identity entity, (4) Added `@Version` optimistic locking, (5) Fixed module boundary (Member→MembershipPlan), (6) Added `gymId` to all tables for RLS, (7) Rotating QR tokens (HMAC, 5-min TTL), (8) Added ShedLock for ACA replicas, (9) Corrected revenue projections (Phase 2: ₹1.5-2.5 Cr, Phase 3: ₹5-8 Cr), (10) Fixed LTV formula for churn, (11) Extended Phase 1a to 5-6 months. **New sections:** RLS Implementation Guide, UserAccount Identity Model, Tax Rules Configuration Engine, Security Architecture (VNet, consent ledger, incident response, erasure strategy, container security, audit PII protection), Pre-Sprint 1 Checklist (12 items), Customer Support Strategy. **Additional fixes:** Gap-free invoice locking strategy, idempotency storage design, webhook replay prevention, CSV injection protection, photo upload security, cash payment fraud controls, SOC 2 evidence from Phase 1, FitnessForce competitive analysis, Phase 2 hiring dependency warning. | Apr 2026 — Multi-model review addressing architecture, business, data, security, and scope findings |
 | 3.2 | **Cloud-Agnostic Architecture Pivot.** Replaced all Azure-native managed services with enterprise-standard open-source tooling for Solution Architect learning. Changes: (1) Azure Container Apps → Kubernetes (AKS), (2) Azure Service Bus → Apache Kafka (KRaft + Strimzi), (3) Azure SignalR → Spring WebSocket (STOMP) + Redis pub/sub, (4) Azure Blob Storage → MinIO (S3-compatible), (5) Azure API Management + Front Door → Nginx Ingress + cert-manager + Cloudflare WAF/CDN, (6) Azure Key Vault → HashiCorp Vault (auto-unseal via Azure KV), (7) Azure Monitor + App Insights → Prometheus + Grafana + Loki + Tempo + OpenTelemetry, (8) Bicep → Terraform, (9) Azure Container Registry → GitHub Container Registry. **New sections:** SA Learning Path with certification timeline, K8s namespace strategy, Docker Compose local dev stack, PostgreSQL outbox pattern for Kafka publishing, Vault auto-unseal strategy, Cloudflare WAF integration. **Philosophy:** Cloud-agnostic = portable protocols (JDBC, S3 API, Redis protocol, STOMP) + standard tooling. Azure provides AKS hosting, not application platform. | Apr 2026 — Architecture pivot for SA learning: cloud-agnostic enterprise patterns over Azure-native managed services |
+| 3.4 | **Docker-First Delivery Pivot.** Replaced Kubernetes-first delivery planning with Docker Engine + Docker Compose across local, CI, dev, staging, and production for Phases 1–4. Changes: (1) AKS/Nginx Ingress/cert-manager assumptions removed from delivery docs, (2) GitHub Actions updated to build/test/deploy with Docker Compose, (3) Security architecture rewritten around Docker network segmentation + host firewalling, (4) Roadmap updated to defer Kubernetes until after all planned phases, (5) Platform learning path updated to focus on Docker-first release engineering before any future Kubernetes migration. | Apr 2026 — Delivery simplification for faster execution and lower solo-developer operational overhead |
 
 ---
 
-**Document Version:** 3.2 (Cloud-Agnostic Architecture Pivot)
-**Previous Version:** 3.1 (Multi-Model Reviewed)
+**Document Version:** 3.4 (Docker-First Delivery Pivot)
+**Previous Version:** 3.2 (Cloud-Agnostic Architecture Pivot)

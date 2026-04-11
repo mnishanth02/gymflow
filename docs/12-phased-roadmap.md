@@ -12,6 +12,7 @@
 | **Target** | 5–10 beta gyms |
 | **Goal** | Revenue-generating product for single-gym and multi-location operators: members, billing, check-in, dashboard |
 | **Architecture** | Modular monolith (Spring Boot) |
+| **Deployment** | Docker Engine + Docker Compose across local, CI, dev, staging, and production |
 | **Features** | ~35 features |
 | **Timeline Risk** | HIGH — 35 features is ambitious for solo dev. Scope cuts to Phase 1b recommended if slipping past Month 5. Priority cuts: M1.2 Bulk Import, M4.4 Auto Splits, M7.2 WebSocket→Polling |
 
@@ -19,7 +20,7 @@
 
 | Sprint | Focus | Deliverables |
 |--------|-------|-------------|
-| **Sprint 1–2** | Foundation & Auth | Maven multi-module monorepo setup, Spring Boot app with module packages, PostgreSQL schema + Flyway migrations + RLS, **OpenAPI-first API contracts** for all MVP endpoints, WorkOS OAuth2/OIDC integration, one-account multi-role assignment model, RBAC middleware (6 roles), React + Vite project with TanStack Router, basic layout (sidebar, header, auth flow), AKS cluster + PostgreSQL + Redis + Kafka + MinIO provisioned (Terraform + Helm), GitHub Actions CI/CD pipeline |
+| **Sprint 1–2** | Foundation & Auth | Maven multi-module monorepo setup, Spring Boot app with module packages, PostgreSQL schema + Flyway migrations + RLS, **OpenAPI-first API contracts** for all MVP endpoints, WorkOS OAuth2/OIDC integration, one-account multi-role assignment model, RBAC middleware (6 roles), React + Vite project with TanStack Router, basic layout (sidebar, header, auth flow), Dockerfiles + Docker Compose stack for app/support services, Nginx reverse proxy, GitHub Actions CI/CD pipeline |
 | **Sprint 3–4** | Member Management | M1.1 Member CRUD + validation, M1.2 Bulk Import (CSV/XLSX), M1.3 Search & Filtering (PG FTS + GIN), M1.4 Status Management + auto-expiry scheduler, M1.5 Check-in/Check-out (QR + phone), M1.6 Access Control, MembershipPlan CRUD, Gym + Location entities, M7.6 Gym Settings, support for single-gym and multi-location owner setups |
 | **Sprint 5–6** | Billing & Payments | M4.1 Razorpay Integration (OAuth + webhooks + Kafka), M4.3 Payment Collection, M4.4 Commission Splits (Razorpay Route for gym/trainer settlements), M4.5 GST Invoicing (PDF gen + email), M4.6 Payment Status Tracking (shared enum: **pending, authorized, succeeded, failed, canceled, partially_refunded, refunded**; dispute handling linked separately), M4.8 Cash/Offline Entry, Payment + Invoice + InvoiceLineItem entities |
 | **Sprint 7–8** | Booking + Trainers + Notifications | M2.1 Trainer Profiles, M2.3 Commission Config, M2.4 Trainer Status, M3.1 PT Session Booking, M3.2 Trainer Availability, M3.3 Booking Confirmation (SMS + Email + WhatsApp), M5.1 SMS (MSG91), M5.2 Email (SendGrid), M5.3 WhatsApp (MSG91/Gupshup), Notification entity |
@@ -82,6 +83,8 @@
 - **Begin microservice extraction:** Payment Service → Notification Service (Kafka topics already in place from Phase 1 — extraction is primarily about separating deployment units)
 
 **⚠️ Hiring Dependency:** Phase 2 scope (40+ features + microservice extraction + full Kafka consumer migration) requires at minimum 2–3 additional developers. Solo developer cannot sustain this pace while also supporting Phase 1 customers. Budget for first hire by end of Phase 1b.
+
+**Deployment Note:** All roadmap phases remain Docker-first. Kubernetes is intentionally deferred until after Phase 4, once product scope is stable and operational scale clearly requires container orchestration.
 
 ---
 

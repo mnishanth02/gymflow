@@ -26,36 +26,39 @@
 
 ## Environment Strategy
 
-| Environment | Purpose | Database | K8s Config | URL |
-|-------------|---------|----------|------------|-----|
-| **local** | Developer machine | Docker Compose (PostgreSQL + Redis + Kafka + MinIO + Vault dev mode) | N/A | localhost:3000 (FE), localhost:8080 (BE) |
-| **dev** | Integration testing | Azure Managed PostgreSQL (Burstable B1ms) | AKS: 1 node (Standard_B2s), namespace: `gymflow-dev` | dev.gymflow.in |
-| **staging** | QA, pre-production | Azure Managed PostgreSQL (Burstable B2ms) | AKS: 2 nodes (Standard_B2ms), namespace: `gymflow-staging` | staging.gymflow.in |
-| **production** | Live traffic | Azure Managed PostgreSQL (GP D2ds_v5, HA) | AKS: 3+ nodes (Standard_D2s_v5), HPA: min 2, max 10 pods | app.gymflow.in |
+| Environment | Purpose | Database | Deployment Model | URL |
+|-------------|---------|----------|------------------|-----|
+| **local** | Developer machine | Docker Compose (PostgreSQL + Redis + Kafka + MinIO + Vault dev mode) | Docker Compose on localhost | localhost:3000 (FE), localhost:8080 (BE) |
+| **dev** | Integration testing | Azure Managed PostgreSQL (Burstable B1ms) | Single Linux VM with Docker Compose, Nginx reverse proxy, GHCR image pulls | dev.gymflow.in |
+| **staging** | QA, pre-production | Azure Managed PostgreSQL (Burstable B2ms) | Single Linux VM with Docker Compose and production-like configuration | staging.gymflow.in |
+| **production** | Live traffic | Azure Managed PostgreSQL (GP D2ds_v5, HA) | Hardened Linux Docker host(s) with Docker Compose, Nginx reverse proxy, and standby rollback path | app.gymflow.in |
 
-## CI/CD Pipeline (GitHub Actions)
+## CI/CD Pipeline (GitHub Actions + Docker Compose)
 
 ```
 PR opened/updated:
   → Lint (ESLint + Checkstyle)
   → Unit Tests (JUnit 5 + Vitest)
   → Integration Tests (Testcontainers)
-  → Build Docker image (test only)
+  → Build frontend + backend Docker images (test only)
+  → Run Docker Compose smoke stack
   → Security scan (OWASP dependency-check)
 
 Merge to main:
   → All above +
-  → Docker Build → Trivy scan → Push to GitHub Container Registry (ghcr.io)
-  → Auto-deploy to dev environment
+  → Docker Build → Trivy scan → Push versioned images to GitHub Container Registry (ghcr.io)
+  → Auto-deploy to dev via SSH (`docker compose pull && docker compose up -d`)
+  → Post-deploy smoke tests
   → Run E2E tests (Playwright against dev)
 
 Release tag (v*):
   → Deploy to staging
   → Run full E2E + load tests
   → Manual approval gate
-  → Blue/Green deploy to production (K8s rolling update with readiness gates: canary 10% → 50% → 100%)
+  → Blue/Green Docker Compose deploy to production (standby compose project / alternate upstream)
+  → Switch Nginx upstream after smoke tests pass
   → Post-deploy smoke tests
-  → Rollback if smoke tests fail
+  → Rollback by restoring previous image tag + upstream if smoke tests fail
 ```
 
 ## Database Migrations
@@ -76,12 +79,11 @@ Release tag (v*):
 ## Secrets Management
 
 - **HashiCorp Vault** for all secrets (DB credentials, API keys, payment secrets, encryption keys)
-- **Vault Agent Sidecar Injector** auto-injects secrets into pod environment / mounted files
-- **Spring Cloud Vault** auto-loads Vault secrets as application properties at startup
-- **Auto-unseal:** Vault auto-unseal configured via Azure Key Vault (the only Azure-specific dependency — used solely for Vault unseal keys)
-- **Zero secrets in code, config files, or K8s manifests** — all externalized to Vault
+- **Spring Cloud Vault** auto-loads Vault secrets as application properties at startup over the private Docker network
+- **Hosted mode:** Vault runs as a Docker service with Raft storage; local development uses Vault dev mode
+- **Zero secrets in code, config files, or committed Compose manifests** — all externalized to Vault
 - **Secret rotation:** API keys rotated quarterly via Vault dynamic secrets, DB passwords rotated monthly (Vault database secrets engine)
-- **Vault policies:** Least-privilege — each K8s service account maps to a Vault policy granting access only to required secret paths
+- **Vault policies:** Least-privilege — each environment/service gets a dedicated Vault policy granting access only to required secret paths
 
 ## Backup & Recovery
 
@@ -89,10 +91,10 @@ Release tag (v*):
 - **Audit/compliance data:** Included in PostgreSQL PITR scope, with periodic restore drills validating append-only audit history and retained financial evidence
 - **MinIO:** Bucket versioning enabled for invoices, erasure coding for durability, lifecycle policies for cleanup
 - **Kafka:** Topic retention = 7 days for replay. Consumer offsets in Kafka. Critical events also persisted in PostgreSQL outbox table
-- **Vault:** Raft integrated storage with automatic snapshots, unseal keys backed up in Azure Key Vault
-- **K8s Cluster:** Velero for cluster backup/restore (PVs, configs, namespaces). Daily snapshots to MinIO backup bucket
-- **Disaster Recovery:** PostgreSQL geo-redundant backups. MinIO data replicated across availability zones. AKS cluster can be recreated from Terraform + Helm in < 1 hour
-- **RTO:** < 1 hour (Terraform apply + Helm install + restore DB + restore MinIO)
+- **Vault:** Raft integrated storage with scheduled snapshots and secure recovery key storage
+- **Docker Hosts:** OS snapshots + encrypted backups of Docker volumes and environment configuration; Compose files versioned in Git
+- **Disaster Recovery:** PostgreSQL geo-redundant backups. MinIO data replicated across availability zones. Docker hosts can be rebuilt, images re-pulled from GHCR, and services restored via Docker Compose
+- **RTO:** < 2 hours (provision replacement host, install Docker, restore DB/MinIO/Vault, run Docker Compose)
 - **RPO:** < 5 minutes (PostgreSQL continuous backup), < 1 hour (MinIO, Kafka topic retention)
 
 ## Monitoring & Alerting
@@ -103,7 +105,7 @@ Release tag (v*):
 | API latency (p95) | > 2 seconds for 5 min | Email |
 | Payment webhook failures | > 3 in 10 min | Email + SMS (critical) |
 | DB CPU utilization | > 80% for 15 min | Email |
-| Pod restarts (CrashLoopBackOff) | > 2 in 10 min | Email + Slack (via Alertmanager) |
+| Container restarts / unhealthy services | > 2 in 10 min | Email + Slack (via Alertmanager) |
 | Disk usage | > 85% | Email |
 | SSL certificate expiry | < 30 days | Email |
 
@@ -117,13 +119,13 @@ These tasks must be completed BEFORE Sprint 1 begins. They involve external depe
 | 2 | **WhatsApp Template Registration** — Submit message templates for approval (booking confirmation, payment receipt, expiry reminder, session confirmation). Each template takes 1–3 business days. | 1–2 weeks (after #1) | Founder | ⬜ Not Started |
 | 3 | **DLT Registration** — Register sender ID and SMS templates on TRAI DLT platform. Required for all Indian SMS. MSG91 can assist. | 1–2 weeks | Founder | ⬜ Not Started |
 | 4 | **Razorpay Account** — Create Razorpay account, complete KYC verification, enable Route (for commission splits), get test API keys. | 1–2 weeks | Founder | ⬜ Not Started |
-| 5 | **Azure Subscription + AKS Cluster** — Set up Azure subscription, configure billing alerts, provision AKS cluster (Terraform), install Nginx Ingress + cert-manager. | 1–3 days | Dev | ⬜ Not Started |
-| 6 | **Infrastructure (Terraform + Helm)** — Provision dev environment: AKS cluster, Managed PostgreSQL, Helm charts for Redis, Kafka (Strimzi), MinIO, Vault, Prometheus/Grafana/Loki/Tempo stack. | Sprint 1 deliverable | Dev | ⬜ Not Started |
+| 5 | **Azure Subscription + Docker Hosts** — Set up Azure subscription, configure billing alerts, provision dev/staging Linux VMs, install Docker Engine, Docker Compose, and Nginx. | 1–3 days | Dev | ⬜ Not Started |
+| 6 | **Infrastructure (Docker Compose Stack)** — Provision dev environment: Managed PostgreSQL, Docker Compose services for Redis, Kafka, MinIO, Vault, Prometheus/Grafana/Loki/Tempo stack, and GHCR authentication. | Sprint 1 deliverable | Dev | ⬜ Not Started |
 | 7 | **WorkOS Account** — Create WorkOS account, configure the Phase 1 OIDC application, and seed test identities; app-owned roles/scopes are configured in GymFlow, while enterprise SSO/SAML is deferred to Phase 3. | 1–2 days | Dev | ⬜ Not Started |
 | 8 | **SendGrid Account** — Create account directly, verify sender domain, set up API key. | 1 day | Dev | ⬜ Not Started |
 | 9 | **MSG91 Account** — Create account, configure DLT sender ID, get API credentials. | 1–2 days | Dev | ⬜ Not Started |
 | 10 | **Domain & DNS** — Register gymflow.in, configure DNS for dev/staging/prod subdomains, set up SSL certificates. | 1–2 days | Dev | ⬜ Not Started |
-| 11 | **GitHub Repository** — Create monorepo, configure branch protection, set up GitHub Actions CI/CD skeleton. | 1 day | Dev | ⬜ Not Started |
+| 11 | **GitHub Repository** — Create monorepo, configure branch protection, set up GitHub Actions CI/CD skeleton for Docker build/test/deploy. | 1 day | Dev | ⬜ Not Started |
 | 12 | **Legal Entity** — Establish business entity (LLP or Pvt Ltd) for Razorpay merchant account and GST registration. | 2–4 weeks | Founder | ⬜ Not Started |
 
 **Critical Path Items:** #1, #2, #3, #4, and #12 have external dependencies and should be started **immediately** (2–4 weeks before Sprint 1).

@@ -14,7 +14,7 @@
 | **SMS** | MSG91 | DLT-compliant SMS for India, delivery tracking | 1 |
 | **WhatsApp** | MSG91 / Gupshup (WhatsApp Business API) | Rich notifications, booking confirmations, payment receipts | 1 |
 | **Push** | Firebase Cloud Messaging | PWA web push notifications | 1 |
-| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, occupancy counter. Multi-pod fanout via Redis | 1 |
+| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, occupancy counter. Multi-instance fanout via Redis | 1 |
 | **Storage** | MinIO (S3-compatible) | Invoices, photos, waivers, exports. Portable to any S3/Blob provider | 1 |
 | **Monitoring** | Prometheus + Grafana + Loki + Tempo | Metrics, dashboards, log aggregation, distributed tracing via OpenTelemetry | 1 |
 | **Door Locks** | HID, ZKTeco (REST API) | Smart access control for check-in (optional) | 1 |

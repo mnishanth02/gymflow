@@ -153,66 +153,36 @@ Even in Phase 1 (modular monolith), modules communicate via events for loose cou
 │          Cloudflare WAF + CDN            │
 │       (DDoS, TLS, Edge Caching)          │
 └──────────────┬───────────────────────────┘
-               │
-     ┌──────────┴──────────┐
-     │                     │
-┌───▼──────────┐  ┌───────▼──────────────────┐
-│ Cloudflare   │  │ Nginx Ingress Controller  │
-│ Pages / CDN  │  │ + cert-manager (Let's     │
-│ (React SPA)  │  │  Encrypt TLS)             │
-└──────────────┘  └───────┬──────────────────┘
-                          │
-              ┌───────────▼───────────────────┐
-              │     AKS Kubernetes Cluster     │
-              │ ┌───────────────────────────┐  │
-              │ │    app namespace           │  │
-              │ │ ┌──────────────────────┐   │  │
-              │ │ │ Spring Boot App      │   │  │
-              │ │ │ ┌────────┐ ┌───────┐ │   │  │
-              │ │ │ │Member  │ │Trainer│ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ ├────────┤ ├───────┤ │   │  │
-              │ │ │ │Booking │ │Payment│ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ ├────────┤ ├───────┤ │   │  │
-              │ │ │ │Notif.  │ │Analyt.│ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ ├────────┤ ├───────┤ │   │  │
-              │ │ │ │Gym     │ │CRM    │ │   │  │
-              │ │ │ │Module  │ │Module │ │   │  │
-              │ │ │ └────────┘ └───────┘ │   │  │
-              │ │ └──────────────────────┘   │  │
-              │ └───────────────────────────┘  │
-              │                                │
-              │ ┌───────────────────────────┐  │
-              │ │    data namespace          │  │
-              │ │ ┌──────┐ ┌──────┐ ┌─────┐ │  │
-              │ │ │Redis │ │Kafka │ │MinIO│ │  │
-              │ │ │(cache│ │(Stri-│ │(S3  │ │  │
-              │ │ │ +pub/│ │ mzi) │ │stor)│ │  │
-              │ │ │ sub) │ │      │ │     │ │  │
-              │ │ └──────┘ └──────┘ └─────┘ │  │
-              │ └───────────────────────────┘  │
-              │                                │
-              │ ┌───────────────────────────┐  │
-              │ │    platform namespace      │  │
-              │ │ ┌──────────┐ ┌──────────┐ │  │
-              │ │ │Prometheus│ │ Grafana  │ │  │
-              │ │ │+ Loki +  │ │(Dash-    │ │  │
-              │ │ │  Tempo   │ │ boards)  │ │  │
-              │ │ ├──────────┤ ├──────────┤ │  │
-              │ │ │  Vault   │ │ Schema   │ │  │
-              │ │ │(Secrets) │ │ Registry │ │  │
-              │ │ └──────────┘ └──────────┘ │  │
-              │ └───────────────────────────┘  │
-              └───────────────┬───────────────┘
-                              │
-                    ┌─────────▼─────────┐
-                    │ Azure Managed      │
-                    │ PostgreSQL         │
-                    │ (Flexible Server)  │
-                    │ (RLS, jsonb, PITR) │
-                    └────────────────────┘
+            │
+    ┌─────────▼─────────────────────────┐
+    │    Nginx Reverse Proxy            │
+    │   (Docker host / Linux VM)        │
+    └─────────┬─────────────────────────┘
+            │
+   ┌───────────▼─────────────────────────────┐
+   │          Docker Compose Host            │
+   │ ┌─────────────────────────────────────┐ │
+   │ │ app network                         │ │
+   │ │ Frontend Container + Spring Boot    │ │
+   │ │ (Member / Trainer / Booking / CRM)  │ │
+   │ └─────────────────────────────────────┘ │
+   │ ┌─────────────────────────────────────┐ │
+   │ │ data network                        │ │
+   │ │ Redis + Kafka + MinIO              │ │
+   │ └─────────────────────────────────────┘ │
+   │ ┌─────────────────────────────────────┐ │
+   │ │ platform network                    │ │
+   │ │ Vault + Prometheus + Grafana        │ │
+   │ │ Loki + Tempo                        │ │
+   │ └─────────────────────────────────────┘ │
+   └─────────────────────┬───────────────────┘
+                    │
+            ┌─────────▼─────────┐
+            │ Azure Managed      │
+            │ PostgreSQL         │
+            │ (Flexible Server)  │
+            │ (RLS, jsonb, PITR) │
+            └────────────────────┘
 
 External Services:
 ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
@@ -225,7 +195,7 @@ Real-time (WebSocket):
 │ Spring WebSocket (STOMP over SockJS)     │
 │ ←── Spring Boot pushes KPIs             │
 │ ──► React SPA receives live updates      │
-│ Redis pub/sub enables multi-pod fanout   │
+│ Redis pub/sub enables multi-instance fanout │
 └──────────────────────────────────────────┘
 ```
 

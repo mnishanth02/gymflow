@@ -7,14 +7,14 @@
 | Risk | Impact | Probability | Mitigation |
 |------|--------|-------------|------------|
 | Payment gateway failures | High | Low | Retry logic (4 attempts), webhook dead-letter queue, manual cash entry fallback |
-| Data breaches | Critical | Low | AES-256 encryption, Cloudflare WAF, HashiCorp Vault, RLS isolation, K8s Network Policies, SOC 2 audit |
+| Data breaches | Critical | Low | AES-256 encryption, Cloudflare WAF, HashiCorp Vault, RLS isolation, Docker network segmentation + host firewall, SOC 2 audit |
 | PostgreSQL scaling limits | Medium | Low | Read replicas for analytics, connection pooling (PgBouncer), query optimization |
-| K8s/infrastructure complexity | Medium | Medium | Helm charts for reproducibility, Terraform for infra-as-code, runbooks for common ops, Velero for cluster backup/restore |
+| Docker/host operations complexity | Medium | Medium | Versioned Docker Compose files, immutable image tags, host hardening baseline, backup/restore runbooks |
 | Internet outage at gym | Medium | Medium | Phase 1 is online-first: use phone-number lookup/manual override, hotspot backup, and outage SOPs. Re-evaluate offline check-in only after pilot demand proves it |
 | Single point of failure (solo dev) | High | Medium | Comprehensive documentation, IaC (reproducible infra), automated CI/CD |
-| Kafka operational overhead | Medium | Medium | Strimzi operator automates broker management, KRaft mode eliminates ZooKeeper, topic auto-creation disabled (explicit only), consumer lag monitoring via Prometheus |
-| Vault unseal/bootstrap failure | Medium | Low | Auto-unseal via Azure Key Vault, backup unseal keys in secure offline storage, Vault HA with Raft storage |
-| K8s cluster upgrade failures | Medium | Low | AKS managed upgrades with PodDisruptionBudgets, blue-green node pool strategy, Velero pre-upgrade backups |
+| Kafka operational overhead | Medium | Medium | Compose-managed KRaft brokers, topic auto-creation disabled (explicit only), consumer lag monitoring via Prometheus |
+| Vault bootstrap / recovery failure | Medium | Low | Raft snapshots, secure recovery key storage, documented restore runbooks, optional cloud auto-unseal later if needed |
+| Docker host patching / release drift | Medium | Low | Blue/green Compose deploys, regular patch windows, image pinning, host snapshots before major upgrades |
 
 ## Market Risks
 

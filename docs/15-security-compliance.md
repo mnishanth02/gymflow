@@ -13,7 +13,7 @@
 - **DPDPA 2023 Compliance (India):**
   - Explicit consent capture during member registration
   - Purpose limitation (data used only for stated gym management purposes)
-  - Data localization (AKS deployed in Azure India regions: Central India, South India)
+  - Data localization (production Docker hosts and managed data stores deployed in Azure India regions: Central India, South India)
   - Right to erasure / minimization (member data deletion request completed within 30 days while preserving only legally required records)
   - Right to data portability (export member data in standard format)
   - Data Processing Agreement (DPA) for each gym
@@ -130,47 +130,47 @@ public class TrainerTaxTracking {
 
 ### Network Topology
 
-All services run within the AKS cluster with Kubernetes Network Policies enforcing isolation. No internal service is directly internet-accessible. Only the Nginx Ingress Controller receives external traffic (via Cloudflare).
+All services run on Docker hosts with isolated Docker networks and host-level firewall rules enforcing separation. No internal service is directly internet-accessible. Only the Nginx reverse proxy receives external traffic (via Cloudflare).
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│              AKS Kubernetes Cluster                  │
+│                Docker Compose Host                   │
 │                                                      │
 │  ┌──────────────────┐  ┌──────────────────────────┐ │
-│  │  app namespace    │  │  data namespace           │ │
-│  │  (Spring Boot     │──│  (Redis, Kafka,           │ │
-│  │   Pods)           │  │   MinIO — K8s Services)   │ │
+│  │   app network     │  │   data network            │ │
+│  │  (Spring Boot,    │──│  (Redis, Kafka,           │ │
+│  │   Frontend)       │  │   MinIO)                  │ │
 │  └──────────────────┘  └──────────────────────────┘ │
 │                                                      │
 │  ┌──────────────────┐  ┌──────────────────────────┐ │
-│  │  platform ns      │  │  ingress namespace        │ │
-│  │  (Vault,          │  │  (Nginx Ingress           │ │
-│  │   Prometheus,     │  │   Controller +            │ │
-│  │   Grafana)        │  │   cert-manager)           │ │
+│  │ platform network  │  │ edge network              │ │
+│  │ (Vault,           │  │ (Nginx Reverse Proxy)     │ │
+│  │  Prometheus,      │  │ Only public listener)     │ │
+│  │  Grafana, Loki)   │  │                            │ │
 │  └──────────────────┘  └────────────┬─────────────┘ │
 └─────────────────────────────────────┼───────────────┘
-                                       │ Only public entry point
-                         ┌─────────────┴─────────────┐
-                         │ Cloudflare WAF + CDN       │
-                         │ (DDoS, TLS, Edge Caching)  │
-                         └───────────────────────────┘
-                                       │
-                         ┌─────────────▼─────────────┐
-                         │ Azure Managed PostgreSQL   │
-                         │ (Private Link to AKS VNet) │
-                         └───────────────────────────┘
+                                      │ Only public entry point
+                        ┌─────────────┴─────────────┐
+                        │ Cloudflare WAF + CDN       │
+                        │ (DDoS, TLS, Edge Caching)  │
+                        └───────────────────────────┘
+                                      │
+                        ┌─────────────▼─────────────┐
+                        │ Azure Managed PostgreSQL   │
+                        │ (Private networking /      │
+                        │  allowlisted host access)  │
+                        └───────────────────────────┘
 ```
 
-**Kubernetes Network Policies:**
-- **app namespace → data namespace:** Allowed (app pods can reach Redis, Kafka, MinIO)
-- **app namespace → platform namespace:** Allowed (app pods can reach Vault for secrets)
-- **data namespace → app namespace:** Denied (data services don't initiate connections to app)
-- **ingress namespace → app namespace:** Allowed (Nginx routes traffic to Spring Boot pods)
-- **Default deny all:** Every namespace has a default-deny NetworkPolicy. Only explicitly allowed traffic flows.
-- **PostgreSQL:** Azure Private Link endpoint — accessible only from AKS VNet, no public internet access
-- **Vault:** ClusterIP service, accessible only from app namespace via NetworkPolicy
-- **Kafka:** ClusterIP service, no external listeners. Only app pods produce/consume
-- **MinIO:** ClusterIP service, app namespace access only. CDN (Cloudflare) serves public URLs via a pre-signed URL pattern
+**Docker Network Segmentation & Host Firewall Rules:**
+- **edge network → app network:** Allowed (Nginx routes traffic to frontend and Spring Boot containers)
+- **app network → data/platform networks:** Allowed (application reaches Redis, Kafka, MinIO, Vault, Prometheus endpoints as needed)
+- **data/platform networks → public internet:** Denied by default unless explicitly required
+- **No published ports for internal services:** Redis, Kafka, MinIO admin endpoints, Vault, Prometheus, Loki, and Tempo stay private to Docker networks
+- **PostgreSQL:** Private networking or host-IP allowlisting only — no public internet access
+- **Vault:** Internal-only service, reachable from the app network with environment-scoped Vault policies
+- **Kafka:** Internal listeners only; producers/consumers run from application containers
+- **MinIO:** Internal admin/API exposure only; public access uses pre-signed URLs or controlled reverse-proxy paths
 
 ### Consent Ledger (DPDPA/GDPR Compliance)
 
@@ -265,8 +265,8 @@ Indian law requires 8-year financial record retention, but DPDPA grants right to
 - **Image scanning:** Trivy vulnerability scanning in CI pipeline on every push + GitHub Container Registry (ghcr.io) for storage
 - **SBOM:** Generate Software Bill of Materials for each release
 - **Dependency scanning:** OWASP dependency-check in CI pipeline (already planned)
-- **Egress control:** Kubernetes NetworkPolicy egress rules — whitelist outbound destinations (Razorpay, SendGrid, MSG91, WorkOS, Cloudflare)
-- **Secrets:** Never bake secrets into images — inject via HashiCorp Vault Agent Sidecar + K8s secrets
+- **Egress control:** Host firewall rules and Docker network isolation — whitelist outbound destinations (Razorpay, SendGrid, MSG91, WorkOS, Cloudflare)
+- **Secrets:** Never bake secrets into images — fetch from HashiCorp Vault at application startup or mount environment-specific secrets generated outside source control
 
 ### Audit Log PII Protection
 
