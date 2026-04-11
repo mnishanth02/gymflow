@@ -15,10 +15,11 @@
 - Gets revenue flowing faster with lower operational overhead
 
 **Cloud-Agnostic Architecture Philosophy:**
-- All infrastructure uses portable, open-source tooling (Kubernetes, Kafka, MinIO, Vault, Prometheus)
+- All infrastructure uses portable, open-source tooling (Docker, Docker Compose, Kafka, MinIO, Vault, Prometheus)
 - Application code uses standard protocols (JDBC, S3 API, Redis protocol, STOMP WebSocket) — zero vendor SDK lock-in
-- Can migrate to any cloud (AWS, GCP, on-prem) by changing only Terraform providers and Helm values
-- Azure is the hosting platform (AKS), not the application platform
+- Can migrate to any cloud (AWS, GCP, on-prem) by reusing the same Docker images, Compose manifests, and standard protocols — with Kubernetes reserved as a later orchestration upgrade if needed
+- Azure is the hosting platform (Linux Docker hosts + managed PostgreSQL), not the application platform
+- Kubernetes is explicitly deferred until after all planned product phases are complete and operational scale justifies the move
 - This approach mirrors how most enterprise applications are built: cloud-hosted but cloud-agnostic
 
 ## Tech Stack Table
@@ -53,36 +54,36 @@
 | **Validation** | Jakarta Bean Validation + Zod (shared schemas) | Input validation at API boundary |
 | **Security** | Spring Security + OAuth2 Resource Server (WorkOS OIDC) | Standard JWT validation, RBAC middleware |
 | **Async Events** | Spring Application Events (internal) + Apache Kafka (external) | Internal module events via Spring Events, external events (webhooks, notifications) via Kafka from Day 1. PostgreSQL outbox pattern for reliable publishing |
-| **Scheduling** | Spring Scheduler + ShedLock | Cron jobs: expiry checks, churn scoring, report generation. ShedLock prevents duplicate execution on multiple K8s pod replicas |
+| **Scheduling** | Spring Scheduler + ShedLock | Cron jobs: expiry checks, churn scoring, report generation. ShedLock prevents duplicate execution on multiple app containers/instances |
 | **PDF Generation** | Apache PDFBox | GST invoices, settlement reports, waiver PDFs |
 | **Excel/CSV** | Apache POI + OpenCSV | Bulk import/export, report generation |
 | **API Documentation** | OpenAPI 3.1 contract + SpringDoc | OpenAPI-first contract is the source of truth; SpringDoc serves Swagger UI and validates implementation alignment |
 | **Testing** | JUnit 5 + Mockito + Testcontainers | Unit + integration with real PostgreSQL in containers |
 
-### Infrastructure (Cloud-Agnostic on AKS)
+### Infrastructure (Cloud-Agnostic, Docker-First)
 
 | Concern | Technology | Notes |
 |---------|-----------|-------|
-| **Orchestration** | Kubernetes (Azure AKS) | Enterprise-standard container orchestration. AKS provides managed control plane; worker nodes are standard K8s |
+| **Runtime / Orchestration** | Docker Engine + Docker Compose | Single container runtime model across local, CI, dev, staging, and production for Phases 1–4. Kubernetes is deferred until after all planned phases |
 | **Database** | PostgreSQL (Azure Managed — Flexible Server) | Accessed via standard JDBC — portable to any PostgreSQL instance. RLS for organization/location multi-tenancy, jsonb, full-text search (tsvector + GIN), Flyway migrations |
-| **Caching** | Redis (Bitnami Helm chart in K8s) | Standard Redis protocol — session cache, rate limiting, real-time occupancy counters, WebSocket pub/sub for multi-pod fanout |
-| **Messaging** | Apache Kafka (Strimzi operator, KRaft mode) | Event streaming for payment webhooks, notifications, commission calculations. Topics with consumer groups for fanout. Schema Registry for event evolution |
-| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, gym occupancy push, real-time check-in feed. Redis pub/sub enables multi-pod WebSocket fanout |
-| **File Storage** | MinIO (S3-compatible, Helm chart in K8s) | Invoices (PDF), profile photos, certification docs, export files, waiver PDFs. S3 API = portable to Azure Blob, AWS S3, or GCS with zero code change |
-| **Ingress / TLS** | Nginx Ingress Controller + cert-manager | Standard K8s ingress pattern. Let's Encrypt for free TLS. Rate limiting via annotations (1000 req/min) |
-| **WAF / CDN** | Cloudflare (Free/Pro tier) | DDoS protection, TLS termination, geographic routing, edge caching. Sits in front of AKS ingress |
-| **Secrets** | HashiCorp Vault (Helm chart in K8s) | DB credentials, API keys, payment gateway secrets, encryption keys. Auto-unseal via Azure Key Vault. Spring Cloud Vault for property injection |
+| **Caching** | Redis (Docker Compose service) | Standard Redis protocol — session cache, rate limiting, real-time occupancy counters, WebSocket pub/sub for multi-instance fanout |
+| **Messaging** | Apache Kafka (Docker Compose, KRaft mode) | Event streaming for payment webhooks, notifications, commission calculations. Topics with consumer groups for fanout. Schema Registry for event evolution |
+| **Real-time** | Spring WebSocket (STOMP) + Redis pub/sub | Live dashboard updates, gym occupancy push, real-time check-in feed. Redis pub/sub enables multi-instance WebSocket fanout |
+| **File Storage** | MinIO (S3-compatible, Docker container) | Invoices (PDF), profile photos, certification docs, export files, waiver PDFs. S3 API = portable to Azure Blob, AWS S3, or GCS with zero code change |
+| **Reverse Proxy / TLS** | Nginx + Cloudflare | Nginx routes traffic to frontend/backend containers. Cloudflare provides WAF, TLS, caching, and edge protection. Origin uses Cloudflare Origin Certificates or Let's Encrypt |
+| **WAF / CDN** | Cloudflare (Free/Pro tier) | DDoS protection, TLS termination, geographic routing, edge caching. Sits in front of the Docker host reverse proxy |
+| **Secrets** | HashiCorp Vault (Docker container) | Dev mode locally, Raft-backed mode in hosted environments. Spring Cloud Vault connects directly for property injection |
 | **Container Registry** | GitHub Container Registry (ghcr.io) | Docker image storage. Free for public repos. Integrated with GitHub Actions CI/CD |
-| **Monitoring** | Prometheus + Grafana (metrics) | APM, custom metrics, dashboards, alerts. Kube-prometheus-stack Helm chart for full K8s observability |
-| **Logging** | Grafana Loki (log aggregation) | Structured log aggregation from all pods. Promtail for log shipping. Grafana for querying |
+| **Monitoring** | Prometheus + Grafana (metrics) | APM, custom metrics, dashboards, alerts. Runs as part of the Docker Compose observability stack |
+| **Logging** | Grafana Loki (log aggregation) | Structured log aggregation from containers. Promtail for log shipping. Grafana for querying |
 | **Tracing** | Grafana Tempo + OpenTelemetry | Distributed tracing via OpenTelemetry SDK in Spring Boot. Tempo for trace storage, Grafana for visualization |
-| **IaC** | Terraform | Cloud-agnostic Infrastructure as Code. AKS cluster, managed PostgreSQL, DNS, Cloudflare — all in Terraform. Helm provider for K8s resources |
+| **Deployment Automation** | GitHub Actions + Docker Compose | Versioned Docker images and Compose files promote changes across dev, staging, and production. Kubernetes manifests are intentionally deferred |
 
 **Local Development Stack (Docker Compose):**
 All infrastructure services run locally via Docker Compose for instant development setup:
 - PostgreSQL 16 + Redis 7 + Kafka (KRaft single-node) + MinIO + Vault (dev mode)
-- Same ports and APIs as production — code runs identically in local and K8s
-- `docker-compose up` → full stack running in < 60 seconds
+- Same ports and APIs as hosted Docker Compose environments — code runs identically in local, CI, and deployed stacks
+- `docker compose up -d` → full stack running in < 60 seconds
 
 ### External Services
 
@@ -101,7 +102,7 @@ All infrastructure services run locally via Docker Compose for instant developme
 
 - **Style:** RESTful — `/api/v1/{resource}` (noun-based)
 - **Auth:** JWT via WorkOS (OAuth2 / OIDC). Spring Security Resource Server validates tokens
-- **Rate Limiting:** Nginx Ingress annotations + Spring Boot Bucket4j — 1000 req/min per API key
+- **Rate Limiting:** Nginx reverse-proxy limits + Spring Boot Bucket4j — 1000 req/min per API key
 - **Versioning:** URL path versioning (`/api/v1/`, `/api/v2/`)
 - **Pagination:** Cursor-based (keyset pagination) for consistent performance
 - **Error Format:** RFC 7807 Problem Details (`application/problem+json`)
