@@ -1,0 +1,278 @@
+← [Business Model](14-business-model.md) | [Index](00-index.md) | [Next](16-testing-devops.md) →
+
+---
+
+# PART 9: SECURITY & COMPLIANCE
+
+## Data Privacy
+
+- **Encryption at Rest:** AES-256 (PostgreSQL TDE + MinIO server-side encryption + Vault transit engine for application-level encryption)
+- **Encryption in Transit:** TLS 1.3
+- **Sensitive Fields:** Bank details, PAN encrypted at application level (AES-256 via HashiCorp Vault Transit secrets engine)
+- **No Biometric Data:** GymFlow does NOT collect, store, or process any biometric data (face, fingerprint, iris). GymFlow does NOT use Aadhaar biometrics.
+- **DPDPA 2023 Compliance (India):**
+  - Explicit consent capture during member registration
+  - Purpose limitation (data used only for stated gym management purposes)
+  - Data localization (AKS deployed in Azure India regions: Central India, South India)
+  - Right to erasure (member data deletion on request within 30 days)
+  - Right to data portability (export member data in standard format)
+  - Data Processing Agreement (DPA) for each gym
+  - Grievance officer designation
+- **GDPR Compliance:** For international members — consent, portability, erasure, DPO
+- **Data Retention:**
+  - Audit logs: 1 year
+  - Financial records: 8 years (Indian statutory requirement)
+  - Member data: Until deletion requested + 30-day grace period
+  - Notification logs: 90 days
+
+## Access Control
+
+- **Authentication:** JWT via WorkOS (OAuth2/OIDC tokens)
+- **Authorization:** RBAC (6 roles) enforced at API layer via Spring Security
+- **Session Management:** 1-hour token expiry, refresh token rotation
+- **Multi-tenant Isolation:** PostgreSQL Row-Level Security (every query scoped to gym_id)
+- **Audit Logging:** Every mutation logged with user_id, timestamp, IP, before/after
+
+## Compliance
+
+| Requirement | Status | Details |
+|-------------|--------|---------|
+| **DPDPA 2023** | ✅ Planned | Consent, localization, erasure, portability |
+| **PCI DSS** | ✅ Via Razorpay/Stripe | No card data stored locally |
+| **RBI e-mandate** | ✅ Planned | Pre-debit notification, explicit recurring consent |
+| **GST Compliance** | ✅ Phase 1 | GSTR-1 invoicing, TDS/TCS withholding, credit notes |
+| **DLT Registration** | ✅ Phase 1 | Mandatory for Indian SMS (MSG91 handles) |
+| **SOC 2 Type II** | 📋 Phase 1 evidence, Phase 2 audit | Evidence collection (access logs, change management, encryption) starts Phase 1. Formal assessment Phase 2 |
+| **Minor Consent** | ✅ Phase 1 | Under-18 members require guardian consent and signature |
+| **Aadhaar** | ❌ Not used | Explicitly stated: no Aadhaar integration |
+
+## Tax Rules Configuration Engine
+
+Indian tax compliance (GST, TDS, TCS) involves thresholds that change with government policy. These MUST NOT be hardcoded.
+
+### Tax Rules Data Model
+
+```java
+@Entity
+@Table(name = "tax_rules")
+public class TaxRule {
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Enumerated(EnumType.STRING)
+    private TaxType taxType; // GST, TDS, TCS, CGST, SGST, IGST
+
+    private String description;
+    private BigDecimal rate;              // e.g., 18.00 for GST, 10.00 for TDS
+    private BigDecimal thresholdAmount;   // e.g., 3000000 for TDS (₹30L annual)
+    private String applicableCondition;   // e.g., "trainer_annual_turnover > threshold"
+    private String hsnSacCode;            // e.g., "999723" for gym services
+    private LocalDate effectiveFrom;
+    private LocalDate effectiveTo;        // null = currently active
+    private String jurisdiction;          // "IN" for India, state codes for SGST
+    private boolean active;
+    private Instant createdAt;
+}
+```
+
+### GST Place-of-Supply Logic
+
+| Scenario | Gym Location | Member Location | GST Type |
+|----------|-------------|-----------------|----------|
+| In-person session | Maharashtra | Maharashtra | CGST + SGST (intra-state) |
+| In-person session | Maharashtra | Karnataka | IGST (inter-state) |
+| Online/virtual session | Maharashtra | Karnataka | IGST (location of recipient) |
+| B2B with GSTIN | Maharashtra | Karnataka | IGST (reverse charge may apply) |
+
+**Implementation:** Determine place of supply based on gym's registered state vs. member's billing state. For virtual sessions (Phase 3), use member's state as place of supply per GST Act Section 12.
+
+### TDS/TCS Tracking
+
+```java
+@Entity
+@Table(name = "trainer_tax_tracking")
+public class TrainerTaxTracking {
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    private UUID trainerId;
+    private UUID gymId;
+    private String financialYear;         // "2026-27"
+    private BigDecimal totalPayments;     // Running total for the FY
+    private BigDecimal tdsDeducted;       // Running total TDS deducted
+    private BigDecimal tcsCollected;      // Running total TCS collected
+    private boolean isGstRegistered;      // Trainer's GST registration status
+    private String trainerGstin;
+    private Instant lastUpdatedAt;
+}
+```
+
+**Rules:**
+- TDS (Section 194J): 10% on professional services if annual payment to trainer > ₹30,000 (not ₹30L — verify current threshold)
+- TCS (Section 206C): 1% if annual payment to single payee > ₹50L (verify current threshold)
+- Thresholds are checked per financial year (April–March), tracked dynamically
+- Rate changes picked up from `tax_rules` table without code deployment
+
+## Performance Targets
+
+| Operation | Target |
+|-----------|--------|
+| Page Load (SPA) | < 2 seconds |
+| API Response (95th percentile) | < 500ms |
+| Search Results (full-text) | < 200ms |
+| Check-in Decision | < 2 seconds |
+| Dashboard Real-time Update | < 2 seconds (WebSocket STOMP) |
+| Bulk Import (5000 rows) | < 60 seconds |
+| Invoice PDF Generation | < 3 seconds |
+| Database Query (95th) | < 100ms |
+
+## Security Architecture
+
+### Network Topology
+
+All services run within the AKS cluster with Kubernetes Network Policies enforcing isolation. No internal service is directly internet-accessible. Only the Nginx Ingress Controller receives external traffic (via Cloudflare).
+
+```
+┌─────────────────────────────────────────────────────┐
+│              AKS Kubernetes Cluster                  │
+│                                                      │
+│  ┌──────────────────┐  ┌──────────────────────────┐ │
+│  │  app namespace    │  │  data namespace           │ │
+│  │  (Spring Boot     │──│  (Redis, Kafka,           │ │
+│  │   Pods)           │  │   MinIO — K8s Services)   │ │
+│  └──────────────────┘  └──────────────────────────┘ │
+│                                                      │
+│  ┌──────────────────┐  ┌──────────────────────────┐ │
+│  │  platform ns      │  │  ingress namespace        │ │
+│  │  (Vault,          │  │  (Nginx Ingress           │ │
+│  │   Prometheus,     │  │   Controller +            │ │
+│  │   Grafana)        │  │   cert-manager)           │ │
+│  └──────────────────┘  └────────────┬─────────────┘ │
+└─────────────────────────────────────┼───────────────┘
+                                       │ Only public entry point
+                         ┌─────────────┴─────────────┐
+                         │ Cloudflare WAF + CDN       │
+                         │ (DDoS, TLS, Edge Caching)  │
+                         └───────────────────────────┘
+                                       │
+                         ┌─────────────▼─────────────┐
+                         │ Azure Managed PostgreSQL   │
+                         │ (Private Link to AKS VNet) │
+                         └───────────────────────────┘
+```
+
+**Kubernetes Network Policies:**
+- **app namespace → data namespace:** Allowed (app pods can reach Redis, Kafka, MinIO)
+- **app namespace → platform namespace:** Allowed (app pods can reach Vault for secrets)
+- **data namespace → app namespace:** Denied (data services don't initiate connections to app)
+- **ingress namespace → app namespace:** Allowed (Nginx routes traffic to Spring Boot pods)
+- **Default deny all:** Every namespace has a default-deny NetworkPolicy. Only explicitly allowed traffic flows.
+- **PostgreSQL:** Azure Private Link endpoint — accessible only from AKS VNet, no public internet access
+- **Vault:** ClusterIP service, accessible only from app namespace via NetworkPolicy
+- **Kafka:** ClusterIP service, no external listeners. Only app pods produce/consume
+- **MinIO:** ClusterIP service, app namespace access only. CDN (Cloudflare) serves public URLs via a pre-signed URL pattern
+
+### Consent Ledger (DPDPA/GDPR Compliance)
+
+```java
+@Entity
+@Table(name = "consent_records")
+public class ConsentRecord {
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false)
+    private UUID gymId;
+
+    @Column(nullable = false)
+    private UUID userAccountId;
+
+    @Enumerated(EnumType.STRING)
+    private ConsentPurpose purpose; // MEMBERSHIP_MANAGEMENT, MARKETING_EMAIL, MARKETING_SMS,
+                                    // MARKETING_WHATSAPP, PUSH_NOTIFICATIONS, DATA_SHARING,
+                                    // ANALYTICS, THIRD_PARTY_INTEGRATION
+
+    @Column(nullable = false)
+    private boolean granted;
+
+    private String noticeVersion;    // Version of privacy notice shown at consent time
+    private String ipAddress;
+    private String userAgent;
+    private UUID capturedByStaffId;  // If consent captured by staff on behalf of member
+
+    @Column(nullable = false)
+    private Instant grantedAt;
+
+    private Instant withdrawnAt;
+    private String withdrawalMethod; // SELF_SERVICE, STAFF_REQUEST, DSAR, AUTO_EXPIRY
+}
+```
+
+**Rules:**
+- Consent is never deleted — only withdrawn (new record with `granted = false`)
+- Every consent change is immutable (append-only log)
+- DSAR (Data Subject Access Request) must export full consent history
+- Marketing consent (SMS, Email, WhatsApp) must be explicitly opted-in (not pre-checked)
+- Withdrawal of consent stops processing within 48 hours
+
+### Data Erasure vs. Retention Strategy
+
+Indian law requires 8-year financial record retention, but DPDPA grants right to erasure. Resolution:
+
+| Data Category | Retention | On Erasure Request |
+|--------------|-----------|-------------------|
+| **Member profile** (name, email, phone, photo) | Until erasure requested | **Delete** — replace with pseudonymized placeholder |
+| **Financial records** (invoices, payments, tax) | 8 years (statutory) | **Retain** — anonymize member reference (replace name/email with hash) |
+| **Audit logs** | 1 year | **Retain** — anonymize user reference |
+| **Check-in history** | 1 year | **Delete** after anonymizing |
+| **Notification logs** | 90 days | **Delete** |
+| **Consent records** | Indefinite | **Retain** (legal basis: compliance) |
+
+**Implementation:** Erasure is a multi-step process:
+1. Verify identity of requester
+2. Pseudonymize member profile (replace PII with `DELETED-{hash}`)
+3. Anonymize financial records (retain amounts, remove PII)
+4. Delete non-retained data
+5. Log erasure event in audit trail
+6. Confirm to requester within 30 days
+
+### Incident Response Plan
+
+| Step | Action | Owner | SLA |
+|------|--------|-------|-----|
+| 1. Detection | Prometheus/Grafana alert / user report / security scan | Automated + Dev | — |
+| 2. Triage | Assess severity (P0–P3), identify affected data/users | Dev / Founder | < 1 hour |
+| 3. Containment | Rotate compromised credentials, block attack vector, enable WAF rules | Dev | < 2 hours |
+| 4. Investigation | Root cause analysis, determine data exposure scope | Dev | < 24 hours |
+| 5. Notification | Notify affected users (DPDPA: 72 hours), notify DPA if required | Founder | < 72 hours |
+| 6. Remediation | Fix vulnerability, deploy patch, verify fix | Dev | < 48 hours |
+| 7. Post-mortem | Document timeline, root cause, and preventive measures | Dev / Founder | < 1 week |
+
+**Breach notification:** Under DPDPA 2023, significant data breaches must be reported to the Data Protection Board of India within 72 hours. Maintain pre-drafted notification templates.
+
+### Container Security Requirements
+
+- **Base images:** Use distroless or Alpine-based images, no full OS
+- **Non-root:** All containers run as non-root user
+- **Image scanning:** Trivy vulnerability scanning in CI pipeline on every push + GitHub Container Registry (ghcr.io) for storage
+- **SBOM:** Generate Software Bill of Materials for each release
+- **Dependency scanning:** OWASP dependency-check in CI pipeline (already planned)
+- **Egress control:** Kubernetes NetworkPolicy egress rules — whitelist outbound destinations (Razorpay, SendGrid, MSG91, WorkOS, Cloudflare)
+- **Secrets:** Never bake secrets into images — inject via HashiCorp Vault Agent Sidecar + K8s secrets
+
+### Audit Log PII Protection
+
+**Fields EXCLUDED from audit log before/after payloads:**
+- Bank account details (`bankAccountEncrypted`)
+- PAN number (`panNumber`)
+- UPI ID (`upiId`)
+- Password hashes (if any)
+- Full phone numbers (log last 4 digits only)
+- Medical conditions (`medicalConditions`)
+- Emergency contact details
+
+**Implementation:** Use `@AuditExclude` custom annotation on sensitive entity fields. The audit interceptor checks for this annotation before serializing before/after values.
+
+---
+
+**See also:** [Architecture](02-architecture-tech-stack.md) for infrastructure security, [Billing](07-module-billing-payments.md) for GST invoicing

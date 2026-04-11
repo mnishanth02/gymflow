@@ -1,0 +1,178 @@
+← [Risk Analysis](17-risk-competitive-analysis.md) | [Index](00-index.md) | [Back to Start](01-executive-summary.md) →
+
+# PART 14: FEATURE SUMMARY
+
+## Total Feature Count: 130+
+
+| Phase | Feature Count | Key Modules |
+|-------|--------------|-------------|
+| Phase 1a (MVP) | ~35 | Member CRUD, Check-in (QR), Billing, GST Invoicing, Commission Splits, Dashboard, Booking, Notifications (SMS/Email/WhatsApp), PWA, Onboarding Wizard |
+| Phase 1b (Polish) | ~18 | Refunds, Dunning, Reports, Export, Waivers, Cancellations, Reschedule, Payment Links |
+| Phase 2 (Engagement) | ~40 | Gamification, CRM/Leads, POS, Group Classes, Churn Scoring, Family Accounts, Staff Scheduling, Marketing Automation |
+| Phase 3 (Enterprise) | ~25 | Multi-currency, White-label, Native App, Public API, SSO, Content Platform, Accounting Integration |
+| Phase 4 (Marketplace) | ~12 | Marketplace, Wearables, Nutrition, AI Chatbot, Ecommerce |
+
+---
+
+# PART 15: KEY USER STORIES
+
+### US1: Gym Owner — Multi-Location Visibility
+**As a** gym franchise owner, **I want to** see all my gym locations' KPIs in one dashboard, **so that** I can make data-driven decisions quickly.
+- Dashboard loads within 2 seconds
+- Real-time KPI updates via WebSocket STOMP
+- Location switcher with "All Locations" aggregate view
+- Export functionality for reports
+
+### US2: Manager — Session Accountability
+**As a** gym manager, **I want to** have members confirm their PT sessions actually happened, **so that** I can ensure commission payments are accurate.
+- Member receives WhatsApp/push notification after session end time
+- One-tap confirmation (Yes / No)
+- "No" flags session for manager review
+- Complete audit trail of all confirmations and overrides
+
+### US3: Trainer — Transparent Earnings
+**As a** personal trainer, **I want to** see my earnings in real-time with exact commission breakdown, **so that** I trust the payment system.
+- Daily earnings dashboard, updated after each session
+- Gross/net breakdown with GST, TDS, TCS deductions shown
+- Settlement within T+1 business day via Razorpay Route
+- Dispute resolution workflow accessible
+
+### US4: Member — Engaging Experience
+**As a** gym member, **I want to** earn points for workouts and compete with friends, **so that** I stay motivated.
+- Points awarded immediately after check-in
+- Badges unlock automatically at milestones
+- Leaderboard visible in PWA
+- Rewards redeemable for credits, sessions, merchandise
+
+### US5: Member — Seamless Access
+**As a** gym member, **I want to** check in quickly using my phone, **so that** I have a frictionless entry experience.
+- QR code displays on PWA even offline
+- Check-in confirmed within 2 seconds
+- Expired membership denies access with clear message
+- Staff override available for edge cases
+
+### US6: Member — Auto-Renewal
+**As a** gym member, **I want to** automatically renew my membership, **so that** I don't lose access.
+- RBI-compliant auto-debit mandate setup during registration
+- Pre-debit notification via WhatsApp 24 hours before charge
+- Renewal charges saved payment method
+- Failure triggers SMS + WhatsApp + retry after 24 hours
+- GST-compliant invoice emailed + WhatsApp
+
+### US7: Super Admin — Tax Compliance
+**As a** super admin, **I want to** ensure GST/TDS compliance for all transactions, **so that** clients avoid tax audits.
+- GSTR-1 reports auto-generated monthly
+- TDS/TCS withholding calculated automatically per Indian tax law
+- Monthly compliance report exportable for CA
+- Credit notes auto-generated for refunds
+
+### US8: Manager — Churn Prevention
+**As a** location manager, **I want to** identify at-risk members and take action, **so that** I reduce churn.
+- Churn risk score calculated daily (rule-based)
+- High-risk members auto-flagged on dashboard
+- Bulk WhatsApp/SMS campaigns to at-risk cohorts
+- Track intervention effectiveness (return rate after outreach)
+
+### US9: Staff — Quick Front Desk Operations
+**As a** front desk staff, **I want to** check in members, record cash payments, and handle walk-in leads quickly, **so that** I provide efficient service.
+- Phone number check-in in < 3 keystrokes (auto-complete)
+- Cash payment entry with receipt generation
+- Walk-in lead capture form (name + phone, 30 seconds)
+- View today's bookings and schedule at a glance
+
+### US10: Gym Owner — Fast Onboarding
+**As a** new gym owner, **I want to** set up GymFlow and be operational within 30 minutes, **so that** I can start managing my gym immediately.
+- Guided onboarding wizard (7 steps)
+- CSV import for existing members
+- Razorpay connect in 2 clicks
+- First check-in possible within 30 minutes of signup
+
+---
+
+# PART 16: KEY DECISIONS LOG
+
+| # | Decision | Rationale |
+|---|----------|-----------|
+| 1 | Remove ALL AI/CV/face-recognition features | User directive. Removes biometric compliance burden, simplifies scope massively |
+| 2 | Spring Boot modular monolith first, microservices later | Solo developer cannot manage 10+ services. Clean modules enable extraction at scale |
+| 3 | Cloud-agnostic architecture on Azure hosting | SA learning goal. Use portable open-source tooling (K8s, Kafka, Vault, MinIO, Prometheus). Azure provides AKS hosting and managed PostgreSQL only. No Azure-specific SDKs in application code |
+| 4 | React SPA (not SSR/Next.js) | Dashboard is auth-protected, no SEO needed. Spring Boot owns API. Simpler architecture |
+| 5 | PostgreSQL over Convex | No vendor lock-in, SQL querying power, RLS for multi-tenant, full-text search, jsonb flexibility |
+| 6 | WhatsApp as P0 notification channel | India market requires it — 500M+ users. Primary engagement and transaction channel |
+| 7 | PWA before native app | Faster to ship, works on all devices, push notifications, offline support. Native in Phase 3 |
+| 8 | Member session confirmation (vs. AI verification) | Lightweight fraud prevention. Member confirms session happened via WhatsApp tap |
+| 9 | CRM / POS in Phase 2, not Phase 1 | Phase 1 focuses on core ops + revenue. CRM/POS add complexity before product-market fit |
+| 10 | Commission default: 50% gym / 50% trainer | Standardized. Configurable per gym, per trainer, and per plan |
+| 11 | Flyway for migrations | SQL-first, simpler than Liquibase, widely adopted with Spring Boot |
+| 12 | Cursor-based pagination | Consistent performance at scale vs. offset pagination |
+| 13 | Apache Kafka for external events from Day 1 | Payment webhooks, notifications need reliable processing with DLTs and replay. Kafka provides durable event log, Schema Registry for evolution, consumer groups for fanout. PostgreSQL outbox pattern prevents dual-write |
+| 14 | Terraform for IaC | Cloud-agnostic, most widely used IaC tool. Works with any provider. Helm provider for K8s resources. Enables future multi-cloud or on-prem migration |
+| 15 | HashiCorp Vault for secrets management | Enterprise standard. Runs in K8s via Helm. Dynamic secrets, audit logging, fine-grained policies. Auto-unseal via Azure Key Vault (only Azure-specific dependency) |
+| 16 | MinIO for object storage | S3-compatible API. Application code uses AWS S3 SDK — can swap to Azure Blob, AWS S3, or GCS with zero code change. Runs in K8s |
+| 17 | Prometheus + Grafana + Loki + Tempo for observability | Full CNCF observability stack. Prometheus for metrics, Grafana for dashboards, Loki for logs, Tempo for traces. OpenTelemetry SDK in Spring Boot |
+| 18 | Nginx Ingress + Cloudflare for edge | Nginx Ingress is the standard K8s ingress controller. Cloudflare adds WAF, DDoS protection, CDN, and edge caching that Nginx alone doesn't provide |
+| 19 | Kubernetes (AKS) over Azure Container Apps | AKS provides full K8s control for SA learning. Enterprise-standard orchestration. Helm charts, Network Policies, HPA, PDB — skills that transfer to any K8s environment |
+| 20 | Spring WebSocket (STOMP) over Azure SignalR | Built into Spring Boot, no external service dependency. Redis pub/sub handles multi-pod fanout. Standard STOMP protocol — any WebSocket client works |
+| 21 | PostgreSQL Outbox Pattern for event reliability | Prevents dual-write problem (DB commit + Kafka publish). Events written to outbox table in same transaction, then polled/streamed to Kafka. Guarantees at-least-once delivery |
+
+---
+
+# PART 17: SOLUTION ARCHITECT LEARNING PATH
+
+This project is intentionally built as a Solution Architect learning exercise. Each technology choice maps to enterprise SA competency areas.
+
+## Technology → SA Competency Matrix
+
+| Technology | SA Competency Area | What You'll Learn | Certification Path |
+|------------|-------------------|-------------------|-------------------|
+| **Kubernetes (AKS)** | Container Orchestration & Cloud Infrastructure | Pod lifecycle, Services, Ingress, HPA, PDB, Network Policies, RBAC, namespace isolation, Helm charts, cluster operations | CKA (Certified Kubernetes Administrator), CKAD (Certified Kubernetes Application Developer) |
+| **Apache Kafka** | Event-Driven Architecture & Messaging | Topics, partitions, consumer groups, exactly-once semantics, Schema Registry, outbox pattern, DLT, replay, back-pressure | Confluent Certified Developer for Apache Kafka |
+| **Terraform** | Infrastructure as Code | HCL, providers, state management, modules, workspaces, plan/apply lifecycle, remote state, drift detection | HashiCorp Certified: Terraform Associate |
+| **HashiCorp Vault** | Secrets Management & Security | Dynamic secrets, policies, auth methods, transit encryption, auto-unseal, audit logging, K8s integration | HashiCorp Certified: Vault Associate |
+| **Prometheus + Grafana** | Observability & Monitoring | PromQL, recording rules, alerting rules, Alertmanager, Grafana dashboards, SLOs/SLIs, log aggregation, distributed tracing | Prometheus Certified Associate (PCA) |
+| **PostgreSQL + RLS** | Database Architecture | Row-Level Security, connection pooling, query optimization, indexing strategies, PITR, replication, Flyway migrations | — |
+| **Spring Boot** | Enterprise Application Architecture | Modular monolith, DDD boundaries, event-driven design, security, caching, async processing, testing strategies | Spring Professional Certification |
+| **MinIO (S3)** | Storage Architecture | Object storage patterns, S3 API, bucket policies, lifecycle rules, CDN integration, pre-signed URLs | AWS Certified Solutions Architect (S3 knowledge transfers) |
+| **Nginx Ingress** | Networking & Load Balancing | Ingress rules, TLS termination, rate limiting, path-based routing, health checks, connection draining | — |
+| **Docker** | Containerization | Multi-stage builds, distroless images, layer optimization, security scanning, SBOM generation | — |
+| **GitHub Actions** | CI/CD & DevOps | Pipeline design, matrix builds, caching, secrets management, deployment strategies, artifact management | GitHub Actions Certification |
+
+## Learning Phases Aligned with Development
+
+| Sprint | SA Skills Learned | Key Milestones |
+|--------|-------------------|---------------|
+| **Sprint 1 (Infra Foundation)** | Terraform (AKS provisioning), K8s basics (namespaces, pods, services), Helm (chart installation), Vault (setup + Spring integration), Docker (multi-stage builds) | AKS cluster running, all platform services deployed, CI/CD pipeline operational |
+| **Sprint 2 (App Foundation)** | K8s deployments + services, Ingress + TLS, PostgreSQL RLS, Spring Security + RBAC | Spring Boot app running in K8s, auth working, database with RLS |
+| **Sprint 3–4 (Features)** | K8s HPA (scaling), Prometheus (custom metrics), Grafana (dashboards), MinIO (file uploads) | Member management live, first custom Grafana dashboard |
+| **Sprint 5–6 (Payments)** | Kafka (producers/consumers), Outbox pattern, Schema Registry, Vault dynamic secrets | Payment webhooks flowing through Kafka, secrets rotated via Vault |
+| **Sprint 7–8 (Notifications)** | Kafka consumer groups (fanout), WebSocket (STOMP), Redis pub/sub, Loki (log aggregation) | Multi-channel notifications via Kafka, live dashboard via WebSocket |
+| **Sprint 9–10 (Polish)** | Tempo (distributed tracing), K8s Network Policies (security), PDB (availability), Velero (backups) | Full observability, production-grade security, disaster recovery tested |
+
+## Recommended Certification Timeline
+
+| Month | Certification | Prep Strategy |
+|-------|--------------|---------------|
+| Month 3 | **CKAD** (Kubernetes Application Developer) | You'll have 3 months of hands-on K8s experience by then |
+| Month 5 | **Terraform Associate** | Terraform will be second nature after provisioning all environments |
+| Month 7 | **Vault Associate** | Solid Vault experience from secret management throughout development |
+| Month 9 | **CKA** (Kubernetes Administrator) | Deeper K8s operations knowledge from running production |
+| Month 12 | **Confluent Kafka Developer** | After Phase 2 microservice extraction with full Kafka usage |
+
+---
+
+# CHANGE LOG
+
+| Version | Changes | Notes |
+|---------|---------|-------|
+| 1.0 | Initial documents created | Dec 2025 — Multiple separate documents |
+| 2.0 | Consolidated from 5 source documents into single product plan | Apr 2026 — Unified all modules, features, data models, business logic |
+| 3.0 | **Complete replan:** Removed ALL AI/CV features. New tech stack (React+Vite SPA, Spring Boot, Azure). Added 25+ competitor features. Added 7 missing data models. Revised roadmap for solo developer. Added DPDPA compliance. Added testing strategy, DevOps, competitive analysis. Fixed consistency issues. | Apr 2026 — Major rewrite based on competitive research + architecture redesign |
+| 3.1 | **Multi-model review (5 AI models: Opus 4.6, Sonnet 4.6, GPT Codex 5.3, GPT 5.4, Haiku 4.5).** 22 critical issues fixed: (1) All timestamps → Instant/UTC, (2) `age` → `dateOfBirth`, (3) Added UserAccount identity entity, (4) Added `@Version` optimistic locking, (5) Fixed module boundary (Member→MembershipPlan), (6) Added `gymId` to all tables for RLS, (7) Rotating QR tokens (HMAC, 5-min TTL), (8) Added ShedLock for ACA replicas, (9) Corrected revenue projections (Phase 2: ₹1.5-2.5 Cr, Phase 3: ₹5-8 Cr), (10) Fixed LTV formula for churn, (11) Extended Phase 1a to 5-6 months. **New sections:** RLS Implementation Guide, UserAccount Identity Model, Tax Rules Configuration Engine, Security Architecture (VNet, consent ledger, incident response, erasure strategy, container security, audit PII protection), Pre-Sprint 1 Checklist (12 items), Customer Support Strategy. **Additional fixes:** Gap-free invoice locking strategy, idempotency storage design, webhook replay prevention, CSV injection protection, photo upload security, cash payment fraud controls, SOC 2 evidence from Phase 1, FitnessForce competitive analysis, Phase 2 hiring dependency warning. | Apr 2026 — Multi-model review addressing architecture, business, data, security, and scope findings |
+| 3.2 | **Cloud-Agnostic Architecture Pivot.** Replaced all Azure-native managed services with enterprise-standard open-source tooling for Solution Architect learning. Changes: (1) Azure Container Apps → Kubernetes (AKS), (2) Azure Service Bus → Apache Kafka (KRaft + Strimzi), (3) Azure SignalR → Spring WebSocket (STOMP) + Redis pub/sub, (4) Azure Blob Storage → MinIO (S3-compatible), (5) Azure API Management + Front Door → Nginx Ingress + cert-manager + Cloudflare WAF/CDN, (6) Azure Key Vault → HashiCorp Vault (auto-unseal via Azure KV), (7) Azure Monitor + App Insights → Prometheus + Grafana + Loki + Tempo + OpenTelemetry, (8) Bicep → Terraform, (9) Azure Container Registry → GitHub Container Registry. **New sections:** SA Learning Path with certification timeline, K8s namespace strategy, Docker Compose local dev stack, PostgreSQL outbox pattern for Kafka publishing, Vault auto-unseal strategy, Cloudflare WAF integration. **Philosophy:** Cloud-agnostic = portable protocols (JDBC, S3 API, Redis protocol, STOMP) + standard tooling. Azure provides AKS hosting, not application platform. | Apr 2026 — Architecture pivot for SA learning: cloud-agnostic enterprise patterns over Azure-native managed services |
+
+---
+
+**Document Version:** 3.2 (Cloud-Agnostic Architecture Pivot)
+**Previous Version:** 3.1 (Multi-Model Reviewed)
+
+See also: [Executive Summary](01-executive-summary.md), [Phased Roadmap](12-phased-roadmap.md)

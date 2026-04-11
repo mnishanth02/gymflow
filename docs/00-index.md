@@ -1,0 +1,50 @@
+# GymFlow — Product Plan Documentation
+
+## Document Information
+
+| Attribute | Value |
+|-----------|-------|
+| **Product Name** | GymFlow (Franchise Edition) |
+| **Subtitle** | Enterprise Gym Franchise Management & Engagement Platform |
+| **Version** | 3.0 (Replanned) |
+| **Status** | Final — Ready for Development |
+| **Author** | Product Team |
+| **Date** | April 2026 |
+| **Team Size** | Solo Developer (Phase 1), scaling in later phases |
+
+---
+
+## Table of Contents
+
+### Foundation
+
+| File | Description |
+|------|-------------|
+| [01-executive-summary.md](01-executive-summary.md) | What is GymFlow, Core Differentiators, Problem Statement, Target Market, Success Metrics |
+| [02-architecture-tech-stack.md](02-architecture-tech-stack.md) | Architecture Overview, Tech Stack Tables, API Design, Async Communication, Architecture Diagram, Multi-Tenant RLS |
+| [03-roles-permissions.md](03-roles-permissions.md) | User Roles & Permissions (RBAC), Permission Matrix, Identity Model |
+
+### Modules & Features (PART 4)
+
+| File | Description |
+|------|-------------|
+| [04-module-member-lifecycle.md](04-module-member-lifecycle.md) | Member CRUD, Bulk Import, Check-in/Check-out, Access Control, Expiry, Self-Service Portal, Waivers, Churn Scoring |
+| [05-module-trainer-staff.md](05-module-trainer-staff.md) | Trainer Profiles, Onboarding, Commission Configuration, Earnings, Staff Scheduling |
+| [06-module-booking-scheduling.md](06-module-booking-scheduling.md) | PT Session Booking, Trainer Availability, Cancellation, Reschedule, No-Show, Member Confirmation |
+| [07-module-billing-payments.md](07-module-billing-payments.md) | Razorpay Integration, Membership Plans, Payment Collection, Commission Splits, GST Invoicing, Dunning, Refunds |
+| [08-module-notifications-engagement.md](08-module-notifications-engagement.md) | SMS, Email, WhatsApp, In-App, Push Notifications, Templates, Points, Badges, Leaderboards, Challenges, Streaks |
+| [09-module-marketing-crm.md](09-module-marketing-crm.md) | Lead Capture, Lead Pipeline/CRM, Trial/Guest Pass, Marketing Automation, Promotions |
+| [10-module-operations-analytics.md](10-module-operations-analytics.md) | Multi-Location Dashboard, Live KPIs, Reports, Export, Audit Logs, Gym Settings, Onboarding Wizard, Platform Foundation |
+| [11-module-pos-content.md](11-module-pos-content.md) | Point of Sale, Inventory Management, Workout Program Builder, Video Library, Virtual Classes |
+
+### Strategy & Planning
+
+| File | Description |
+|------|-------------|
+| [12-phased-roadmap.md](12-phased-roadmap.md) | Phase 1a (MVP), Phase 1b (Polish), Phase 2 (Engagement), Phase 3 (Enterprise), Phase 4 (Marketplace) |
+| [13-integrations.md](13-integrations.md) | Integration matrix — Auth, Payments, Email, SMS, WhatsApp, Push, Storage, Monitoring, and more |
+| [14-business-model.md](14-business-model.md) | Pricing Tiers, Revenue Model, Unit Economics, Revenue Projections, Go-to-Market Strategy, Customer Support |
+| [15-security-compliance.md](15-security-compliance.md) | Data Privacy, DPDPA/GDPR, Tax Rules Engine, Security Architecture, Consent Ledger, Incident Response |
+| [16-testing-devops.md](16-testing-devops.md) | Testing Strategy, Environment Strategy, CI/CD Pipeline, DB Migrations, Secrets, Backup, Monitoring, Pre-Sprint Checklist |
+| [17-risk-competitive-analysis.md](17-risk-competitive-analysis.md) | Technical/Market/Operational Risks, Competitive Analysis vs 15+ competitors |
+| [18-appendix.md](18-appendix.md) | Feature Summary, Key User Stories (US1-US10), Key Decisions Log, SA Learning Path, Change Log |
