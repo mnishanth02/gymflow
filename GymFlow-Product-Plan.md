@@ -1,6 +1,6 @@
 # GymFlow — Complete Product Plan
 
-Dont refer this file , instead pls refer [00-index.md](docs/00-index.md) for the full table of contents and document information. The docs set should be treated as a planning reference focused on feature coverage, architecture, sequencing, and data flow; it should not be used as a coding or implementation-instruction document.
+Don't refer to this file; instead, please refer to [00-index.md](docs/00-index.md) for the full table of contents and document information. The docs set should be treated as a planning reference focused on feature coverage, architecture, sequencing, and data flow; it should not be used as a coding or implementation-instruction document.
 
 ## Document Information
 
