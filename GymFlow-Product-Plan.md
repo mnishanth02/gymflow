@@ -111,10 +111,10 @@ Indian gym owners and franchise operators face:
 
 | Layer | Technology | Rationale |
 |-------|------------|-----------|
-| **Framework** | Spring Boot 3.3+ (Java 21) | Mature, enterprise-grade, massive ecosystem, virtual threads |
+| **Framework** | Spring Boot 4.0+ (Java 25) | Mature, enterprise-grade, massive ecosystem, virtual threads |
 | **Architecture** | Modular Monolith (Phase 1) → Microservices (Phase 2+) | Solo dev optimization, clean extraction path |
 | **API Style** | REST (OpenAPI 3.1 spec-first) | Standard, well-tooled, universal client compatibility |
-| **ORM** | Spring Data JPA + Hibernate 6 | Mature PostgreSQL support, type-safe queries |
+| **ORM** | Spring Data JPA + Hibernate 7 | Mature PostgreSQL support, type-safe queries |
 | **Migrations** | Flyway | SQL-first schema versioning, rollback support |
 | **Validation** | Jakarta Bean Validation + Zod (shared schemas) | Input validation at API boundary |
 | **Security** | Spring Security + OAuth2 Resource Server (WorkOS OIDC) | Standard JWT validation, RBAC middleware |

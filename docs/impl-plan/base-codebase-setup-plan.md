@@ -358,8 +358,8 @@ Cross-module communication is done exclusively through **Spring Application Even
 
 | Dependency                        | Version    | Purpose                                     |
 | --------------------------------- | ---------- | ------------------------------------------- |
-| Spring Boot Starter               | 3.3.x      | Web, JPA, Security, Actuator, Validation    |
-| Java                              | 21         | Virtual threads, records, pattern matching   |
+| Spring Boot Starter               | 4.0.x      | Web, JPA, Security, Actuator, Validation    |
+| Java                              | 25         | Virtual threads, records, pattern matching, stable value classes |
 | PostgreSQL Driver                 | 42.7.x     | JDBC driver                                 |
 | Flyway                            | 10.x       | Schema migrations                           |
 | Spring Security OAuth2 Resource   | (Boot)     | JWT validation for WorkOS OIDC              |
@@ -868,10 +868,10 @@ docker compose -f infra/compose/docker-compose.yml logs -f kafka
 
 ```dockerfile
 # infra/docker/backend.Dockerfile
-# Multi-stage build for Spring Boot + Java 21
+# Multi-stage build for Spring Boot + Java 25
 
 # ── Stage 1: Build ───────────────────────────────────────────
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /app
 
 # Cache Maven dependencies
@@ -899,7 +899,7 @@ COPY backend/ ./
 RUN mvn package -DskipTests -B
 
 # ── Stage 2: Runtime ─────────────────────────────────────────
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 WORKDIR /app
 
 RUN addgroup -S gymflow && adduser -S gymflow -G gymflow
@@ -1433,10 +1433,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: 'temurin'
           cache: maven
 
@@ -1592,7 +1592,7 @@ infra/compose/minio_data/
 | Tool         | Version | Purpose                          |
 | ------------ | ------- | -------------------------------- |
 | Docker       | 24+     | Infrastructure services          |
-| Java JDK     | 21      | Backend                          |
+| Java JDK     | 25      | Backend                          |
 | Maven        | 3.9+    | Backend build (or use `./mvnw`)  |
 | Node.js      | 22 LTS  | Frontend                         |
 | npm           | 10+    | Frontend package manager         |
@@ -1675,7 +1675,7 @@ Sprint 0 is the pre-Sprint 1 engineering setup. All items below should be comple
 | 8  | Frontend state                       | TanStack Query (server) + Zustand (client)| Separation of concerns, minimal boilerplate             |
 | 9  | UI component library                 | shadcn/ui (copy-paste)                   | Full ownership, accessible, no runtime CSS-in-JS          |
 | 10 | Routing                              | TanStack Router (file-based)             | Type-safe, code splitting, search params                  |
-| 11 | Java version                         | 21 LTS                                   | Virtual threads, records, pattern matching                |
+| 11 | Java version                         | 25                                       | Virtual threads, records, pattern matching, stable value classes |
 | 12 | Container runtime for infra          | Docker Compose (local)                   | Standard, simple, matches prod service topology           |
 | 13 | Placeholder modules                  | `package-info.java` only                 | Reserve namespace, add feature code when sprint arrives   |
 | 14 | Initial feature modules              | gym, identity, member                    | Minimum viable for Sprint 1-2 deliverables                |
