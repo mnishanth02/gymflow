@@ -1,0 +1,6 @@
+gymflow:
+  security:
+    authentication-enabled: false
+  member:
+    qr:
+      signing-secret: local-dev-member-qr-signing-secret-please-change

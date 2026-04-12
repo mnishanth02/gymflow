@@ -91,10 +91,10 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 					lower(member.fullName) like lower(concat('%', :query, '%')) escape '\\'
 					or lower(coalesce(member.email, '')) like lower(concat('%', :query, '%')) escape '\\'
 					or lower(member.memberCode) like lower(concat('%', :query, '%')) escape '\\'
-					or (:phoneQuery is not null and member.phoneNumber like concat('%', :phoneQuery, '%'))
+					or (cast(:phoneQuery as string) is not null and member.phoneNumber like concat('%', cast(:phoneQuery as string), '%'))
 				)
 			order by member.createdAt desc
 			""")
-	List<Member> searchByOrganizationId(UUID organizationId, String query, String phoneQuery);
+	List<Member> searchByOrganizationId(@Param("organizationId") UUID organizationId, @Param("query") String query, @Param("phoneQuery") String phoneQuery);
 
 }

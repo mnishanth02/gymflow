@@ -4,6 +4,11 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -36,6 +41,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/members")
+@Tag(name = "Member", description = "Member registration and profile management")
 public class MemberController {
 
 	private final CreateMemberService createMemberService;
@@ -67,6 +73,13 @@ public class MemberController {
 
 	@PostMapping
 	@PreAuthorize("@memberAuthorization.canCreateMembers()")
+	@Operation(summary = "Create member", operationId = "createMember",
+			responses = {
+				@ApiResponse(responseCode = "201", description = "Member created",
+						headers = @Header(name = "Location", description = "URL of created member")),
+				@ApiResponse(responseCode = "400", description = "Invalid request or missing tenant scope"),
+				@ApiResponse(responseCode = "409", description = "Duplicate member email, phone, or identifier")
+			})
 	public ResponseEntity<MemberProfileResponse> createMember(
 			@Valid @RequestPart("profile") CreateMemberProfileRequest request,
 			@RequestPart("photo") MultipartFile photo) {
@@ -87,7 +100,14 @@ public class MemberController {
 
 	@GetMapping
 	@PreAuthorize("@memberAuthorization.canReadMembers()")
-	public List<MemberSummaryResponse> listMembers(@RequestParam(name = "q", required = false) String query) {
+	@Operation(summary = "List members", operationId = "listMembers",
+			responses = {
+				@ApiResponse(responseCode = "200", description = "Member list"),
+				@ApiResponse(responseCode = "400", description = "Missing or invalid organization tenant scope")
+			})
+	public List<MemberSummaryResponse> listMembers(
+			@Parameter(description = "Search across member code, name, email, and phone number")
+			@RequestParam(name = "q", required = false) String query) {
 		return this.listMembersService.handle(query)
 			.stream()
 			.map(MemberSummaryResponse::from)
@@ -96,12 +116,24 @@ public class MemberController {
 
 	@GetMapping("/{memberId}")
 	@PreAuthorize("@memberAuthorization.canReadMembers()")
+	@Operation(summary = "Get member profile", operationId = "getMemberProfile",
+			responses = {
+				@ApiResponse(responseCode = "200", description = "Member profile"),
+				@ApiResponse(responseCode = "404", description = "Member not found")
+			})
 	public MemberProfileResponse getMember(@PathVariable UUID memberId) {
 		return MemberProfileResponse.from(this.getMemberProfileService.handle(memberId));
 	}
 
 	@PatchMapping("/{memberId}")
 	@PreAuthorize("@memberAuthorization.canUpdateMembers()")
+	@Operation(summary = "Update member profile", operationId = "updateMemberProfile",
+			description = "Omitted fields remain unchanged. Nullable fields may be cleared explicitly by sending null.",
+			responses = {
+				@ApiResponse(responseCode = "200", description = "Member profile updated"),
+				@ApiResponse(responseCode = "404", description = "Member not found"),
+				@ApiResponse(responseCode = "409", description = "Duplicate member email or phone number within the organization")
+			})
 	public MemberProfileResponse updateMember(@PathVariable UUID memberId, @Valid @RequestBody UpdateMemberRequest request) {
 		return MemberProfileResponse.from(this.updateMemberService.handle(memberId, new UpdateMemberCommand(
 				request.getFullName(),
@@ -114,6 +146,11 @@ public class MemberController {
 
 	@PutMapping("/{memberId}/photo")
 	@PreAuthorize("@memberAuthorization.canUpdateMembers()")
+	@Operation(summary = "Replace member profile photo", operationId = "replaceMemberPhoto",
+			responses = {
+				@ApiResponse(responseCode = "204", description = "Member profile photo replaced"),
+				@ApiResponse(responseCode = "404", description = "Member not found")
+			})
 	public ResponseEntity<Void> replaceMemberPhoto(@PathVariable UUID memberId, @RequestPart("photo") MultipartFile photo) {
 		this.replaceMemberPhotoService.handle(memberId, this.toPhotoUpload(photo));
 		return ResponseEntity.noContent().build();
@@ -121,6 +158,12 @@ public class MemberController {
 
 	@GetMapping(value = "/{memberId}/qr", produces = MediaType.IMAGE_PNG_VALUE)
 	@PreAuthorize("@memberAuthorization.canReadMembers()")
+	@Operation(summary = "Get member QR code", operationId = "getMemberQrCode",
+			description = "Returns a renderable QR artifact backed by a short-lived signed payload.",
+			responses = {
+				@ApiResponse(responseCode = "200", description = "Member QR code image"),
+				@ApiResponse(responseCode = "404", description = "Member not found")
+			})
 	public ResponseEntity<byte[]> getMemberQrCode(@PathVariable UUID memberId) {
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.noStore())

@@ -115,6 +115,14 @@ From `backend/`:
 ./mvnw.cmd -pl apps/api -am spring-boot:run
 ```
 
+Local startup notes:
+
+- the default `local` profile now provides safe development defaults for:
+  - `gymflow.security.authentication-enabled=false`
+  - `gymflow.member.qr.signing-secret`
+- if you want to override them, use the values documented in `infra/env/backend.env.example`
+- if you launch from an IDE or a tool that supports env files, you can also point it at the repository-root `.env`
+
 Expected result:
 
 - Spring Boot starts successfully
@@ -263,6 +271,19 @@ Fix:
 ```powershell
 docker compose -f infra/compose/docker-compose.yml up -d
 ```
+
+### Missing environment variables for security settings
+
+Symptom:
+
+- startup fails while binding `gymflow.security.authentication-enabled`
+- or member QR code generation later fails because a signing secret was not configured for a non-local profile
+
+Fix:
+
+- for normal local development, use the default `local` profile
+- for other profiles, set the variables listed in `infra/env/backend.env.example`
+- make sure `GYMFLOW_MEMBER_QR_SIGNING_SECRET` is at least 32 characters long
 
 ### Port 8080 is already in use
 
