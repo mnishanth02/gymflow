@@ -1,6 +1,6 @@
 # GymFlow — Complete Product Plan
 
-Dont refer this file , instead pls refer  [00-index.md](docs/00-index.md) for the full table of contents and document information. This file contains the detailed product plan for GymFlow, including architecture, tech stack, API design, async communication patterns, data lifecycle management, secrets management, backup and recovery strategies, monitoring and alerting setup, and a pre-sprint checklist for development readiness.
+Don't refer to this file; instead, please refer to [00-index.md](docs/00-index.md) for the full table of contents and document information. The docs set should be treated as a planning reference focused on feature coverage, architecture, sequencing, and data flow; it should not be used as a coding or implementation-instruction document.
 
 ## Document Information
 

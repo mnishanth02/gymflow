@@ -16,11 +16,11 @@
 
 ## Table of Contents
 
-### Setup
+### Foundation Planning
 
 | File | Description |
 |------|-------------|
-| [00-base-codebase-setup-plan.md](00-base-codebase-setup-plan.md) | Monorepo structure, backend modules, frontend features, Docker Compose, Flyway migrations, CI pipeline, developer quickstart |
+| [00-foundation-planning-sequence.md](00-foundation-planning-sequence.md) | Foundation planning sequence covering feature coverage, architecture, data flow, dependencies, and rollout order without coding instructions |
 
 ### Foundation
 
@@ -54,4 +54,3 @@
 | [16-testing-devops.md](16-testing-devops.md) | Testing Strategy, Environment Strategy, CI/CD Pipeline, OpenAPI contract checks, data lifecycle controls, backup, monitoring, Pre-Sprint Checklist |
 | [17-risk-competitive-analysis.md](17-risk-competitive-analysis.md) | Technical/Market/Operational Risks, updated rollout assumptions, Competitive Analysis vs 15+ competitors |
 | [18-appendix.md](18-appendix.md) | Feature Summary, Key User Stories (US1-US10), clarified decisions log, Platform & Delivery Learning Path, Change Log |
-| [impl-plan/design-docker-delivery-model-1.md](impl-plan/design-docker-delivery-model-1.md) | Implementation-plan record for the Docker-first delivery model and deferred Kubernetes adoption |
