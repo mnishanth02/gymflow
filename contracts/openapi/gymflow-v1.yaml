@@ -139,6 +139,134 @@ paths:
           description: Missing or invalid organization tenant scope
         '404':
           description: Member not found
+  /api/v1/members/import:
+    get:
+      operationId: listMemberImportHistory
+      summary: List import history for the organization
+      tags:
+        - Member Import
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdHeader'
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Maximum number of import sessions to return
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: [VALIDATING, PROCESSING, COMPLETED, COMPLETED_WITH_FAILURES, VALIDATED, FAILED]
+          description: Filter by import status
+      responses:
+        '200':
+          description: Paginated list of import sessions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPageResponse'
+        '400':
+          description: Missing or invalid organization tenant scope, or invalid status filter
+    post:
+      operationId: initiateMemberImport
+      summary: Initiate bulk member import from CSV file
+      description: |
+        Uploads a CSV file and begins async bulk member import. Returns 202 Accepted
+        immediately with an import session that can be polled for progress.
+
+        CSV must include headers `full_name` and `phone_number` (required). Optional
+        headers: `email`, `member_code`, `status`.
+
+        The `Idempotency-Key` header ensures safe retries — resubmitting the same key
+        with the same file returns the original session; a different file returns 409.
+      tags:
+        - Member Import
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdHeader'
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Unique key to ensure idempotent import initiation
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InitiateMemberImportRequest'
+            encoding:
+              options:
+                contentType: application/json
+      responses:
+        '202':
+          description: Import accepted and processing asynchronously
+          headers:
+            Location:
+              description: URL to poll for import status
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportSessionResponse'
+        '400':
+          description: Invalid file format, empty file, or missing organization scope
+        '409':
+          description: Idempotency key already used with a different file
+        '413':
+          description: File size exceeds maximum limit (10 MB)
+        '422':
+          description: CSV structure invalid (missing required headers, exceeds max rows)
+  /api/v1/members/import/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - $ref: '#/components/parameters/ImportIdPathParam'
+    get:
+      operationId: getMemberImportStatus
+      summary: Get import session status and progress
+      description: Returns the current status, progress counters, options, and the 10 most recent failure items.
+      tags:
+        - Member Import
+      responses:
+        '200':
+          description: Import session details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportSessionResponse'
+        '400':
+          description: Missing or invalid organization tenant scope
+        '404':
+          description: Import session not found
+  /api/v1/members/import/{importId}/failures:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - $ref: '#/components/parameters/ImportIdPathParam'
+    get:
+      operationId: getMemberImportFailures
+      summary: Get detailed failure report for an import session
+      description: Returns all failure rows grouped by row number with PII-masked raw data.
+      tags:
+        - Member Import
+      responses:
+        '200':
+          description: Failure details for the import session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportFailureResponse'
+        '400':
+          description: Missing or invalid organization tenant scope
+        '404':
+          description: Import session not found
   /api/v1/members/{memberId}/qr:
     parameters:
       - $ref: '#/components/parameters/OrganizationIdHeader'
@@ -178,6 +306,14 @@ components:
       schema:
         type: string
         format: uuid
+    ImportIdPathParam:
+      in: path
+      name: importId
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Import session identifier
   schemas:
     CreateMemberProfileRequest:
       type: object
@@ -281,3 +417,221 @@ components:
               type: string
               format: date-time
       description: Public member profile. Raw check-in identity is intentionally not exposed; QR artifacts are retrieved from the dedicated QR endpoint.
+    InitiateMemberImportRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: CSV file with member data. Required headers — full_name, phone_number. Optional — email, member_code, status. Max 10 MB, max 5000 rows.
+        options:
+          $ref: '#/components/schemas/ImportOptions'
+    ImportOptions:
+      type: object
+      properties:
+        duplicateHandling:
+          type: string
+          enum: [REJECT, SKIP]
+          default: REJECT
+          description: How to handle rows that duplicate existing members. REJECT records them as failures; SKIP silently skips them.
+        validateOnly:
+          type: boolean
+          default: false
+          description: When true, validates the CSV without creating members.
+    ImportSessionResponse:
+      type: object
+      required:
+        - importId
+        - status
+        - fileName
+        - totalRows
+        - createdAt
+        - options
+        - progress
+        - recentFailures
+        - failuresTruncated
+        - links
+      properties:
+        importId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ImportStatus'
+        fileName:
+          type: string
+        totalRows:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        options:
+          type: object
+          required:
+            - duplicateHandling
+            - validateOnly
+          properties:
+            duplicateHandling:
+              type: string
+              enum: [REJECT, SKIP]
+            validateOnly:
+              type: boolean
+        progress:
+          type: object
+          required:
+            - processedRows
+            - succeededRows
+            - failedRows
+            - skippedRows
+          properties:
+            processedRows:
+              type: integer
+            succeededRows:
+              type: integer
+            failedRows:
+              type: integer
+            skippedRows:
+              type: integer
+        recentFailures:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ImportFailureItem'
+        failuresTruncated:
+          type: boolean
+          description: True if there are more failures than shown in recentFailures.
+        links:
+          type: object
+          additionalProperties:
+            type: string
+    ImportFailureItem:
+      type: object
+      required:
+        - row
+        - errorCode
+        - detail
+      properties:
+        row:
+          type: integer
+          description: 1-based row number in the CSV
+        field:
+          type: string
+          nullable: true
+          description: Field that caused the error, if applicable
+        errorCode:
+          type: string
+          enum: [MISSING_REQUIRED_FIELD, INVALID_FORMAT, INVALID_EMAIL, INVALID_PHONE, INVALID_STATUS, DUPLICATE_IN_FILE, DUPLICATE_IN_SYSTEM, MEMBER_CODE_EXISTS, ROW_PARSE_ERROR, NORMALIZATION_ERROR, INTERNAL_ERROR]
+        detail:
+          type: string
+    ImportPageResponse:
+      type: object
+      required:
+        - imports
+        - pageInfo
+      properties:
+        imports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportSessionSummary'
+        pageInfo:
+          $ref: '#/components/schemas/CursorPageInfo'
+    ImportSessionSummary:
+      type: object
+      required:
+        - importId
+        - status
+        - fileName
+        - totalRows
+        - succeededRows
+        - failedRows
+        - skippedRows
+        - createdAt
+      properties:
+        importId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ImportStatus'
+        fileName:
+          type: string
+        totalRows:
+          type: integer
+        succeededRows:
+          type: integer
+        failedRows:
+          type: integer
+        skippedRows:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+    ImportFailureResponse:
+      type: object
+      required:
+        - importId
+        - failures
+        - pageInfo
+      properties:
+        importId:
+          type: string
+          format: uuid
+        failures:
+          type: array
+          items:
+            $ref: '#/components/schemas/FailureRow'
+        pageInfo:
+          $ref: '#/components/schemas/CursorPageInfo'
+    FailureRow:
+      type: object
+      required:
+        - row
+        - maskedData
+        - errors
+      properties:
+        row:
+          type: integer
+          description: 1-based row number in the CSV
+        maskedData:
+          type: object
+          additionalProperties:
+            type: string
+          description: Original row data with PII fields (email, phone) masked
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - errorCode
+              - detail
+            properties:
+              field:
+                type: string
+                nullable: true
+              errorCode:
+                type: string
+              detail:
+                type: string
+    ImportStatus:
+      type: string
+      enum: [VALIDATING, PROCESSING, COMPLETED, COMPLETED_WITH_FAILURES, VALIDATED, FAILED]
+      description: Import session lifecycle status
+    CursorPageInfo:
+      type: object
+      required:
+        - hasNextPage
+      properties:
+        hasNextPage:
+          type: boolean
+        endCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor for the next page
