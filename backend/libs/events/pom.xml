@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>in.gymflow</groupId>
+		<artifactId>gymflow-backend</artifactId>
+		<version>0.0.1-SNAPSHOT</version>
+		<relativePath>../../pom.xml</relativePath>
+	</parent>
+
+	<artifactId>gymflow-events</artifactId>
+	<name>GymFlow Events</name>
+	<description>Shared backend outbox and event publishing foundation</description>
+
+	<dependencies>
+		<dependency>
+			<groupId>in.gymflow</groupId>
+			<artifactId>gymflow-common</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>in.gymflow</groupId>
+			<artifactId>gymflow-tenancy</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-json</artifactId>
+		</dependency>
+	</dependencies>
+</project>

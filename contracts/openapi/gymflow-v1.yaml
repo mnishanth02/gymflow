@@ -1,0 +1,22 @@
+openapi: 3.1.0
+info:
+  title: GymFlow API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/gyms:
+    get:
+      operationId: listGyms
+      summary: List gyms
+      tags:
+        - Gym
+      responses:
+        '200':
+          description: Gym list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
