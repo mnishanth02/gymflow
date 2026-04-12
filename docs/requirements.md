@@ -6,10 +6,10 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 **Phases:**
 - **Phase 1a — Core Operations MVP** (~35 features): Member lifecycle, billing, check-in, dashboard
-- **Phase 1b — Revenue Polish** (~18 features): Edge cases, reporting, billing stabilization
-- **Phase 2 — Engagement + CRM + POS** (~40 features): Gamification, CRM, POS, group classes, churn scoring
+- **Phase 1b — Revenue Polish** (~14-18 features): Edge cases, reporting, billing stabilization
+- **Phase 2 — Engagement + CRM + POS** (~40-45 features): Gamification, CRM, POS, group classes, refunds, churn scoring, offline resilience
 - **Phase 3 — Enterprise & Native App** (~25 features): Multi-currency, white-label, native app, public API, SSO
-- **Phase 4 — Marketplace & Wellness** (~12 features): Trainer marketplace, wearables, AI chatbot
+- **Phase 4 — Marketplace & Wellness** (~12+ features): Trainer marketplace, wearables, AI chatbot, wellness expansion
 
 **Modules:**
 1. Member Lifecycle Management
@@ -34,7 +34,7 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 | **Gym Owner** | Controlled organization/locations | Settings, billing, reports, staff management across owned locations |
 | **Manager** | Assigned location(s) | Member and trainer operations, booking oversight, reports, controlled overrides |
 | **Trainer** | Own work scope | Schedule, earnings, assigned bookings, ratings, approved member interactions |
-| **Staff** | Assigned location(s) | Front desk operations, check-in, basic payment recording, guided operational actions |
+| **Staff** | Assigned location(s) | Front desk operations, member-facing booking creation, check-in, basic payment recording, guided operational actions |
 | **Member** | Self scope | Profile, bookings, invoices, membership details, self-service features |
 
 ### Permission Matrix
@@ -44,7 +44,7 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 | Gym Settings | CRUD | CRUD (scoped) | R | — | — | — |
 | Members | CRUD (all) | CRUD (scoped) | CRUD | R (assigned) | R + ops | R (self) |
 | Trainers | CRUD (all) | CRUD (scoped) | CRUD | R (self) | R | R (public) |
-| Bookings | CRUD (all) | CRUD (scoped) | CRUD | RU (own) | R | CRU (own) |
+| Bookings | CRUD (all) | CRUD (scoped) | CRUD | RU (own) | CRU (guided) | CRU (own) |
 | Payments | CRUD (all) | CRUD (scoped) | CR | R (earnings) | C (guided) | R (own) |
 | Reports | All | Scoped | Assigned locations | Own stats | — | — |
 | Audit Logs | R + Export | R (scoped) | R (assigned) | — | — | — |
@@ -118,7 +118,6 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 | M4.5 | Tax-Compliant Invoicing | P0 | Invoice generation aligned with India-first compliance (GST), tax breakup, credit notes, and export readiness. | • Invoices include tax breakup and required business identifiers<br>• Credit notes generated for refund-linked invoice adjustments<br>• Invoices exportable for compliance workflows<br>• GST-compliant format for India operations | M4.3 |
 | M4.6 | Payment Status Tracking | P0 | Shared payment lifecycle across billing, booking, and POS with operator/member visibility and reporting alignment. | • All payments follow unified status lifecycle (see §9)<br>• Payment status visible to operators and members<br>• Status changes drive notifications and reporting<br>• Consistent across membership, booking, and POS flows | M4.1 |
 | M4.8 | Cash / Offline Payment Entry | P0 | Staff-assisted offline collection with verification, reconciliation path, and fraud-aware approval for high-risk entries. | • Staff records cash/offline payment with amount and reason<br>• Verification workflow for offline entries<br>• High-value entries require manager approval<br>• Reconciliation report available for operators | M4.1, Roles & Permissions |
-| M4.10 | Refund & Dispute Workflow | P0 | Full refund lifecycle (request → review → approval → processing) with partial/full support, credit notes, and dispute tracking. | • Refund request initiated by member or staff<br>• Approval workflow with manager review<br>• Partial and full refunds supported<br>• Credit notes and dispute resolution notes tracked | M4.3, M4.5 |
 
 ### 3.5 Module 5: Notifications & Engagement
 
@@ -152,14 +151,13 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 ---
 
-## 4. Phase 1b — Revenue Polish (~18 Features)
+## 4. Phase 1b — Revenue Polish (~14-18 Features)
 
 ### 4.1 Module 1: Member Lifecycle
 
 | ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
 |----|---------|----------|-------------|---------------------|--------------|
 | M1.9 | Digital Waivers & Contracts | P1 | Gym-managed waiver and consent flows with digital acceptance, version tracking, and minor-consent handling. | • Gym creates and manages waiver templates with versioning<br>• Members accept waivers digitally during onboarding or renewal<br>• Signed vs. unsigned members visible to operators<br>• Minor-consent workflow supported where required | M1.1 |
-| M1.10 | Churn Risk Scoring | P1 | Member-retention risk visibility with at-risk cohort identification, triggered retention actions, and effectiveness tracking. | • Members assigned risk score based on engagement signals<br>• At-risk cohorts identifiable via dashboard or report<br>• Retention actions triggered automatically for high-risk members<br>• Feedback loop measures whether interventions reduce churn | M1.1, M7.2 |
 
 ### 4.2 Module 2: Trainer & Staff
 
@@ -201,7 +199,7 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 ---
 
-## 5. Phase 2 — Engagement + CRM + POS (~40 Features)
+## 5. Phase 2 — Engagement + CRM + POS (~40-45 Features)
 
 ### 5.1 Module 1: Member Lifecycle (Enhanced)
 
@@ -213,6 +211,7 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 | M1.14 | Member Feedback | P2 | Feedback and complaint capture from members with routing and resolution tracking. | • Member submits feedback or complaint via portal<br>• Feedback routed to appropriate staff for resolution<br>• Resolution status tracked and visible to member | M1.1, M1.8 |
 | M1.15 | Family / Group Accounts | P2 | Shared-account relationships for grouped billing or household workflows. | • Family/group accounts link multiple members under one billing entity<br>• Shared payment and invoice views available<br>• Individual member profiles maintained within the group | M1.1, M4.3 |
 | M1.16 | Online Signup from Website | P2 | Website-originated conversion into operational membership flows. | • Prospect signs up via embeddable website form<br>• Signup data flows into member registration pipeline<br>• Conversion tracked from lead source to active member | M1.1, M6.1 |
+| M1.10 | Churn Risk Scoring | P1 | Member-retention risk visibility with at-risk cohort identification, triggered retention actions, and effectiveness tracking. | • Members assigned risk score based on engagement signals<br>• At-risk cohorts identifiable via dashboard or report<br>• Retention actions triggered automatically for high-risk members<br>• Feedback loop measures whether interventions reduce churn | M1.1, M7.2 |
 
 ### 5.2 Module 2: Trainer & Staff (Enhanced)
 
@@ -243,6 +242,7 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 | ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
 |----|---------|----------|-------------|---------------------|--------------|
 | M4.13 | Package / Class Pack Sales | P0 | Multi-session or packaged sales beyond standard memberships with balance tracking. | • Operator creates class packs with session count and pricing<br>• Member purchases pack and sees remaining balance<br>• Sessions deducted from pack on booking completion<br>• Pack expiry enforced where configured | M4.1, M3.1 |
+| M4.10 | Refund & Dispute Workflow | P0 | Full refund lifecycle (request → review → approval → processing) with partial/full support, credit notes, and dispute tracking. | • Refund request initiated by member or staff<br>• Approval workflow with manager review<br>• Partial and full refunds supported<br>• Credit notes and dispute resolution notes tracked | M4.3, M4.5 |
 
 ### 5.5 Module 5: Notifications & Engagement (Gamification)
 
@@ -344,20 +344,32 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 ---
 
-## 7. Phase 4 — Marketplace & Wellness (~12 Features)
+## 7. Phase 4 — Marketplace & Wellness (~12+ Features)
 
-Phase 4 extends GymFlow into marketplace, wellness, and AI-driven capabilities for 1,000+ gym scale.
+Phase 4 extends GymFlow into marketplace, wellness, and ecosystem expansion for 1,000+ gym scale.
 
-| Feature | Description |
-|---------|-------------|
-| Trainer Marketplace | Members discover trainers across gyms with cross-gym booking |
-| Wearable Integrations | Garmin, Apple Watch, Fitbit, Mi Band data sync |
-| Marketplace Aggregators | Wellhub, Gympass, ClassPass marketplace integration |
-| Nutrition Tracking | Nutrition tracking and meal plan suggestions |
-| Merchandise / E-commerce | Online merchandise store integrated with POS |
-| AI Chatbot | AI-powered member support for FAQ, booking, and complaints |
-| Heart-Rate Monitoring | Spivi, AccuroFit integration for live heart-rate display |
-| Equipment Maintenance | Equipment tracking and maintenance scheduling |
+| ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
+|----|---------|----------|-------------|---------------------|--------------|
+| M10.1 | Trainer Marketplace | P1 | Cross-gym trainer discovery and booking with marketplace visibility, governed availability, and cross-organization commercial controls. | • Members discover eligible trainers across participating gyms<br>• Marketplace bookings respect trainer availability and marketplace rules<br>• Cross-gym commercial split and settlement visibility available to operators<br>• Marketplace participation is opt-in per organization or gym | M2.1, M3.1, M4.4 |
+| M10.2 | Wearable Integrations | P2 | Member-authorized sync of wearable activity and wellness data into progress and engagement workflows. | • Member connects supported wearable provider with explicit consent<br>• Steps, workouts, or activity summaries sync into member timeline<br>• Sync failures and stale connections are visible to member and support staff<br>• Disconnected providers stop future imports immediately | M1.8, M5.7 |
+| M10.3 | Marketplace Aggregators | P1 | Distribution to external fitness marketplaces with booking, attendance, and settlement reconciliation. | • Participating gyms publish eligible inventory to supported aggregators<br>• External bookings reconcile into GymFlow booking and attendance records<br>• Cancellation and no-show outcomes sync back to aggregator workflows where supported<br>• Settlement differences are visible to operators for reconciliation | M3.8, M4.9 |
+| M10.4 | Nutrition Tracking | P2 | Member nutrition journaling and meal-plan guidance aligned with wellness goals and trainer support workflows. | • Member logs meals and nutrition summaries in the self-service experience<br>• Trainers or nutrition staff can publish structured meal plans where enabled<br>• Nutrition history and adherence trends are visible over time<br>• Nutrition data follows the same consent and privacy controls as other wellness data | M1.8, M9.1 |
+| M10.5 | Merchandise / E-commerce | P1 | Online merchandise catalog and checkout integrated with retail operations, payments, and fulfillment status. | • Members browse and purchase merchandise online
+<br>• Inventory stays aligned with POS stock where products are shared
+<br>• Orders show payment, fulfillment, and cancellation state to operators and members
+<br>• Receipts and tax handling follow the shared billing rules | M8.1, M8.2, M4.6 |
+| M10.6 | AI Chatbot | P2 | AI-assisted member support for FAQs, policy answers, booking guidance, and complaint routing with human escalation controls. | • Chatbot answers only from approved knowledge and policy sources
+<br>• Booking or complaint intents route into supported operational workflows instead of bypassing them
+<br>• Human escalation path is available for unresolved or sensitive conversations
+<br>• Conversations are logged with clear disclosure that AI assistance is in use | M5.15, M6.2 |
+| M10.7 | Heart-Rate Monitoring | P2 | Live heart-rate display and class-session telemetry for participating members during supported group sessions. | • Supported devices stream heart-rate data into live class views
+<br>• Members opt in before live telemetry is displayed
+<br>• Instructors can view session-level heart-rate zones for active participants
+<br>• Session summaries are stored only for approved retention windows | M3.8, M10.2 |
+| M10.8 | Equipment Maintenance | P1 | Equipment registry, maintenance schedules, issue reporting, and downtime visibility for operational safety and planning. | • Operators register equipment with location, type, and service intervals
+<br>• Preventive maintenance schedules and service history are tracked
+<br>• Equipment issues can be reported, assigned, and resolved with audit history
+<br>• Out-of-service equipment is visible in affected booking or facility views where relevant | M3.12, M7.3 |
 
 ---
 
@@ -443,9 +455,9 @@ All payment-related transactions (membership, booking, POS) follow a shared stat
 
 | Phase | Feature Count | Key Modules | Target |
 |-------|:------------:|-------------|--------|
-| **Phase 1a — Core Operations MVP** | ~35 | M1 (8), M2 (3), M3 (3), M4 (8), M5 (5), M7 (5), Platform (5) | 5–10 beta gyms |
-| **Phase 1b — Revenue Polish** | ~18 | M1 (2), M2 (2), M3 (4), M4 (4), M5 (1), M7 (2) | 20–50 gyms |
-| **Phase 2 — Engagement + CRM + POS** | ~40 | M1 (6), M2 (7), M3 (7), M4 (1), M5 (8), M6 (5), M7 (5), M8 (2), Platform (1) | 100–200 gyms |
+| **Phase 1a — Core Operations MVP** | ~35 | M1 (8), M2 (3), M3 (3), M4 (7), M5 (5), M7 (5), Platform (5) | 5–10 beta gyms |
+| **Phase 1b — Revenue Polish** | ~14-18 | M1 (1), M2 (2), M3 (4), M4 (3), M5 (1), M7 (2) | 20–50 gyms |
+| **Phase 2 — Engagement + CRM + POS** | ~40-45 | M1 (7), M2 (7), M3 (7), M4 (2), M5 (8), M6 (5), M7 (5), M8 (2), Platform (1) | 100–200 gyms |
 | **Phase 3 — Enterprise & Native App** | ~25 | M4 (4), M5 (3), M7 (6), M9 (3), Platform (7) | 300–500 gyms |
-| **Phase 4 — Marketplace & Wellness** | ~12 | Marketplace, wearables, AI, wellness | 1,000+ gyms |
-| **Total** | **~130** | 9 modules + platform foundation | — |
+| **Phase 4 — Marketplace & Wellness** | ~12+ | M10 marketplace and wellness expansion | 1,000+ gyms |
+| **Total** | **~130+** | 9 modules + platform foundation + Phase 4 expansion | — |

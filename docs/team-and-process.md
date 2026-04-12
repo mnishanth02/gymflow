@@ -2,6 +2,8 @@
 
 ## 1. Team Structure and Scaling Plan
 
+This document describes the intended target-state planning and operating model for GymFlow. Referenced repositories, pipelines, and artifacts may be planned deliverables rather than files that already exist in the current workspace snapshot.
+
 ### Phase 1: Solo Developer
 
 One developer owns all development, testing, DevOps, and initial customer support. The product architecture (Spring Boot modular monolith, Docker-first delivery) is chosen specifically to support this constraint.
@@ -259,3 +261,5 @@ Support is structured in four tiers (Starter, Growth, Pro, Enterprise) with esca
 | **v3.3** | Direction alignment — clarified operator positioning, made OpenAPI-first explicit from Phase 1, corrected Phase 1a to 12 sprints, made audit logs append-only |
 | **v3.4** | Docker-first delivery pivot — replaced Kubernetes-first planning with Docker Compose across all environments for Phases 1–4, deferred Kubernetes until post-roadmap |
 | **v3.5** | Planning-first documentation cleanup — removed implementation logic from planning docs, refreshed platform baseline to Java 25 and Spring Boot 4.0.x |
+| **v3.6** | Documentation consolidation — consolidated planning artifacts into the current `/docs` structure |
+| **v3.7** | Final review alignment — clarified target-state intent, aligned phase placement for refunds/churn/offline fallback, expanded Phase 4 requirements, and resolved staff booking/RBAC wording inconsistencies |

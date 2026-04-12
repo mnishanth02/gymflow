@@ -1,6 +1,6 @@
 # GymFlow — Product Plan
 
-> **Version:** 3.5 | **Status:** Active Planning Baseline | **Last Updated:** April 2026
+> **Version:** 3.7 | **Status:** Active Planning Baseline (Target State) | **Last Updated:** April 2026
 
 ---
 
@@ -56,15 +56,15 @@ Indian gym owners, multi-location operators, and franchise teams face:
 | Phase | Scope |
 |-------|-------|
 | **Phase 1a** | Member CRUD, check-in (QR + phone lookup), billing, GST invoicing, commission splits, multi-location dashboard, audit logs, notifications (SMS/Email/WhatsApp), PWA, onboarding wizard |
-| **Phase 1b** | Refunds, dunning, reports, exports, digital waivers, cancellations, reschedule, payment links, load testing, security scan |
-| **Phase 2** | Gamification, CRM/leads, POS, group classes, churn scoring, family accounts, staff scheduling, marketing automation |
+| **Phase 1b** | Dunning, reports, exports, digital waivers, cancellations, reschedule, payment links, load testing, security scan |
+| **Phase 2** | Gamification, CRM/leads, POS, group classes, refunds and disputes, churn scoring, family accounts, staff scheduling, marketing automation, offline check-in fallback |
 | **Phase 3** | Multi-currency, white-label, native app, public API access, SSO/SAML, advanced franchise controls, content platform |
 | **Phase 4** | Trainer marketplace, wearable integrations, nutrition tracking, AI chatbot, ecommerce |
 
 ### Explicitly Out of Scope
 
 - AI/CV/face-recognition features (removed by decision — see Key Decisions Log)
-- Offline-first check-in (online-first in Phase 1; re-evaluate based on pilot demand)
+- Offline-first check-in for Phase 1a-1b (online-first in Phase 1; planned for Phase 2 as an operational resilience enhancement)
 - Kubernetes orchestration (deferred until post-Phase 4)
 - HIPAA compliance (not required for India market)
 
@@ -86,7 +86,7 @@ Indian gym owners, multi-location operators, and franchise teams face:
 | **Gym Owner** | Multi-location KPI visibility, revenue oversight, compliance reporting |
 | **Manager** | Session accountability, staff coordination, churn prevention |
 | **Trainer** | Transparent earnings, schedule management, client tracking |
-| **Staff** | Quick check-in, cash payment recording, walk-in lead capture (front desk operations) |
+| **Staff** | Quick check-in, member-facing booking creation, cash payment recording, walk-in lead capture (front desk operations) |
 | **Manager** *(accounting functions)* | GST/TDS reports, settlement reconciliation, export capabilities |
 | **Member** | Seamless access, auto-renewal, engagement/gamification, self-service |
 
@@ -111,7 +111,7 @@ Indian gym owners, multi-location operators, and franchise teams face:
 |--------|-------|---------|
 | Sprint 1–2 | Platform Foundation | Confirm tenancy, location hierarchy, shared-account rules, role boundaries, operating model |
 | Sprint 3–4 | Member Lifecycle | Lock member journey: onboarding, profile, membership status, search, access control, check-in/check-out |
-| Sprint 5–6 | Billing & Payments | Finalize revenue flow: plans, invoices, collections, settlements, refunds, tax-compliant billing |
+| Sprint 5–6 | Billing & Payments | Finalize revenue flow: plans, invoices, collections, settlements, and tax-compliant billing |
 | Sprint 7–8 | Scheduling, Trainers & Notifications | Confirm trainer availability, booking lifecycle, commission rules, member communications |
 | Sprint 9–10 | Operations Visibility & Self-Service | Define dashboard, audit trail, onboarding guidance, expiry communication, member self-service |
 | Sprint 11–12 | Validation & Beta Readiness | Validate pilot gyms can operate end-to-end, rollout support defined, all MVP workflows ready |
@@ -123,23 +123,23 @@ Indian gym owners, multi-location operators, and franchise teams face:
 | Attribute | Value |
 |-----------|-------|
 | **Duration** | ~2–3 months |
-| **Features** | ~18 features |
+| **Features** | ~14-18 features |
 | **Target** | 20–50 gyms |
 
-**Key Features:** Failed payment retry/dunning, settlement reports, refund and dispute workflow, prorated billing, payment links, basic reports (revenue, members, attendance, bookings), PDF/Excel export + GSTR-1, trainer onboarding workflow, booking cancellation with penalties, reschedule, no-show handling, member session confirmation, digital waivers and contracts, notification templates, membership plan enhancements (freeze policy, promo pricing), load testing (k6), security scan (OWASP ZAP).
+**Key Features:** Failed payment retry/dunning, settlement reports, prorated billing, payment links, basic reports (revenue, members, attendance, bookings), PDF/Excel export + GSTR-1, trainer onboarding workflow, booking cancellation with penalties, reschedule, no-show handling, member session confirmation, digital waivers and contracts, notification templates, membership plan enhancements (freeze policy, promo pricing), load testing (k6), security scan (OWASP ZAP).
 
 ### Phase 2: Engagement + CRM + POS
 
 | Attribute | Value |
 |-----------|-------|
 | **Duration** | ~4–5 months |
-| **Features** | ~40 features |
+| **Features** | ~40-45 features |
 | **Target** | 100–200 gyms |
 | **Revenue Target** | ₹1.5–2.5 Cr ARR |
 
-**Key Features:** Full gamification (points, badges, leaderboards, challenges, streaks, rewards, referral), lead capture and CRM pipeline, trial passes, marketing automation, POS + inventory, group classes with waitlist, churn risk scoring, family accounts, staff scheduling and time clock, advanced charts and custom reports.
+**Key Features:** Full gamification (points, badges, leaderboards, challenges, streaks, rewards, referral), lead capture and CRM pipeline, trial passes, marketing automation, POS + inventory, group classes with waitlist, refund and dispute workflow, churn risk scoring, family accounts, staff scheduling and time clock, advanced charts and custom reports, offline check-in fallback.
 
-> ⚠️ **Hiring Dependency:** Phase 2 scope (40+ features + microservice extraction) requires at minimum 2–3 additional developers. Solo developer cannot sustain this pace while supporting Phase 1 customers. Budget for first hire by end of Phase 1b.
+> ⚠️ **Hiring Dependency:** Phase 2 scope (40+ features + selective service extraction) requires at minimum 2–3 additional developers. Solo developer cannot sustain this pace while supporting Phase 1 customers. Budget for first hire by end of Phase 1b.
 
 ### Phase 3: Enterprise & Native App
 
@@ -157,11 +157,11 @@ Indian gym owners, multi-location operators, and franchise teams face:
 | Attribute | Value |
 |-----------|-------|
 | **Duration** | ~4–5 months |
-| **Features** | ~12 features |
+| **Features** | ~12+ features |
 | **Target** | 1,000+ gyms |
 | **Revenue Target** | ₹40–60 Cr ARR |
 
-**Key Features:** Trainer marketplace (cross-gym trainer discovery), wearable integrations (Garmin, Apple Watch, Fitbit, Mi Band), Wellhub/Gympass/ClassPass marketplace integration, nutrition tracking and meal plan suggestions, merchandise/ecommerce store, AI chatbot for member support, heart-rate monitoring integrations (Spivi, AccuroFit), equipment tracking and maintenance scheduling.
+**Key Features:** Trainer marketplace (cross-gym trainer discovery), wearable integrations (Garmin, Apple Watch, Fitbit, Mi Band), Wellhub/Gympass/ClassPass marketplace integration, nutrition tracking and meal plan suggestions, merchandise/ecommerce store, AI chatbot for member support, heart-rate monitoring integrations (Spivi, AccuroFit), equipment tracking and maintenance scheduling, plus adjacent wellness expansion such as assessments, partner offers, and subscription commerce.
 
 **Deployment Note:** All roadmap phases remain Docker-first. Kubernetes is intentionally deferred until after Phase 4.
 
@@ -452,6 +452,10 @@ As front desk staff, I want to check in members, record cash payments, and handl
 As a new gym owner, I want to set up GymFlow and be operational within 30 minutes.
 - Guided 7-step onboarding wizard; CSV import for existing members; Razorpay connect in 2 clicks; first check-in within 30 minutes of signup.
 
+**US11: Staff — Fast Booking Support**
+As front desk staff, I want to create bookings for members at the desk or over the phone, so that members can secure sessions even when they need operator assistance.
+- Staff creates bookings within assigned gym scope; availability and conflict rules are enforced; confirmation reaches both trainer and member; all staff-created bookings are auditable.
+
 ---
 
 ## 16. Dependencies
@@ -512,6 +516,7 @@ For the complete planning sequence, pre-build requirements, and release checklis
 | 3.4 | Docker-first delivery pivot — replaced Kubernetes-first with Docker Compose for Phases 1–4, deferred Kubernetes to post-Phase 4 |
 | 3.5 | Planning-first cleanup — removed implementation logic from planning docs, aligned to Java 25 and Spring Boot 4.0.x baseline |
 | 3.6 | Documentation consolidation — consolidated 22 source docs into 4 organized files, added model comparison review |
+| 3.7 | Final review alignment — clarified docs as target-state planning baseline, moved refunds/churn/offline fallback to canonical Phase 2 placement, expanded Phase 4 requirements, and aligned RBAC wording for staff-assisted bookings |
 
 ## 19. Model Comparison Review
 

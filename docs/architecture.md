@@ -2,7 +2,7 @@
 
 ## 1. System Overview
 
-GymFlow is a multi-tenant gym management SaaS platform built for the Indian fitness market. It provides end-to-end operations management — member lifecycle, bookings, payments, notifications, analytics, and CRM — delivered as a cloud-hosted application with tenant-aware data isolation.
+GymFlow is a multi-tenant gym management SaaS platform built for the Indian fitness market. It provides end-to-end operations management — member lifecycle, bookings, payments, notifications, analytics, and CRM — delivered as a cloud-hosted application with tenant-aware data isolation. This document describes the intended target-state architecture and planned workspace structure, not a guarantee that every referenced artifact already exists in the current repository snapshot.
 
 The system follows a **modular monolith** architecture, designed for a solo developer to ship a reliable Phase 1 product while preserving a clean path toward selective service extraction as scale and operational learning justify the move. All environments — local, CI, staging, and production — use a **Docker-first delivery model** for consistency and portability.
 
@@ -167,8 +167,8 @@ Features import from `shared/` but never from other features. Cross-feature coor
 
 ### Contracts
 
-- OpenAPI 3.1 specifications live in `contracts/openapi/gymflow-v1.yaml` and serve as the single source of truth for all API endpoints.
-- Contract files are validated on every pull request via the `ci-contracts.yml` pipeline using Spectral linting.
+- OpenAPI 3.1 specifications are planned to live in `contracts/openapi/gymflow-v1.yaml` and serve as the single source of truth for all API endpoints.
+- Contract files are planned to be validated on every pull request via the `ci-contracts.yml` pipeline using Spectral linting.
 - Schemas define request/response shapes, error formats (RFC 7807), and pagination conventions.
 
 ---
@@ -198,17 +198,17 @@ Features import from `shared/` but never from other features. Cross-feature coor
 6. Razorpay sends a webhook callback to the backend (`payment.captured` event).
 7. Backend writes the webhook event to the outbox table within the business transaction.
 8. Outbox poller picks up the event and publishes it to the Kafka `payment-events` topic.
-9. Payment module consumer verifies the signature and updates the payment status to `CAPTURED`.
+9. Payment module consumer verifies the signature and updates the internal payment status to `SUCCEEDED` after processing the provider's `payment.captured` event.
 10. Backend generates a GST-compliant invoice and stores it in MinIO.
 11. Notification module consumer sends a payment receipt via email/WhatsApp/SMS.
 12. Analytics module consumer updates revenue metrics and dashboard data.
 
 ### Booking Flow
 
-1. Member browses available class slots in the frontend.
+1. Member or authorized staff browses available class slots in the frontend.
 2. Frontend fetches available slots from the backend (`GET /api/v1/bookings/available`).
-3. Member selects a slot and submits a booking request.
-4. Backend validates slot availability, checks capacity limits, and verifies membership status.
+3. Member or authorized staff selects a slot and submits a booking request.
+4. Backend validates slot availability, checks capacity limits, verifies membership status, and confirms the actor has booking permission for the target gym scope.
 5. Backend creates the booking record and decrements the available slot count.
 6. Backend publishes a `booking.confirmed` domain event.
 7. Notification module sends a booking confirmation via the member's preferred channel.
@@ -258,23 +258,23 @@ A single authenticated account can hold multiple roles across organizations and 
 
 GymFlow enforces tenant data isolation at the PostgreSQL layer using Row-Level Security (RLS):
 
-1. **Tenant context extraction**: When an authenticated request arrives, the `TenantInterceptor` extracts the user's allowed organization IDs and gym IDs from the JWT claims.
-2. **Session variable injection**: The `RlsSessionCustomizer` executes `SET LOCAL app.allowed_organization_ids = '...'` and `SET LOCAL app.allowed_gym_ids = '...'` on every database connection obtained for the request. `SET LOCAL` scopes the variable to the current transaction.
-3. **RLS policy enforcement**: Every tenant-aware table has an RLS policy that compares the row's `organization_id` or `gym_id` against the session variable using `current_setting()`. PostgreSQL automatically filters rows that don't match the current tenant context.
+1. **Tenant context extraction**: When an authenticated request arrives, the `TenantInterceptor` extracts the user's authorized organization IDs and gym IDs from the JWT claims plus the currently selected working context.
+2. **Session variable injection**: The `RlsSessionCustomizer` executes `SET LOCAL app.allowed_organization_ids = '...'`, `SET LOCAL app.allowed_gym_ids = '...'`, `SET LOCAL app.current_organization_id = '...'`, and `SET LOCAL app.current_gym_id = '...'` on every database connection obtained for the request. `SET LOCAL` scopes the variables to the current transaction.
+3. **RLS policy enforcement**: Every tenant-aware table has an RLS policy that first ensures the row belongs to one of the authorized organization or gym scopes, then optionally narrows results to the active working context where the resource is location-bound. PostgreSQL automatically filters rows that don't match the current tenant context.
 4. **Universal enforcement**: RLS policies are applied with `FORCE ROW LEVEL SECURITY`, ensuring that even the table owner cannot bypass isolation. This eliminates the risk of ORM query filter leaks.
 
 ### Tenant Isolation Guarantees
 
 - **Non-negotiable isolation**: No tenant can access another tenant's data under any circumstances. This is enforced at the database layer, not the application layer.
 - **Append-only audit trail**: All significant actions are recorded in an audit log scoped to the tenant, with no in-place mutation of history.
-- **Scope model**: Data access is scoped to the intersection of the user's role assignments and the currently active working context. A gym owner sees all gyms in their organization; a front-desk staff member sees only their assigned gym.
+- **Scope model**: Authorized scope is the union of the user's role assignments. The active working context narrows the current view within that authorized scope and never grants access beyond it. A gym owner may be authorized for all gyms in their organization but work in one active location at a time; a front-desk staff member sees only their assigned gym scope.
 
 ### Request-Level Tenant Resolution
 
-1. Every authenticated request carries tenant context in the JWT token (organization IDs and gym IDs the user is authorized for).
-2. A request interceptor extracts these claims and stores them in a thread-local TenantContext.
-3. Before any database query executes, an RLS session customizer sets PostgreSQL session variables (`app.current_gym_id`, `app.current_organization_id`) using `SET LOCAL`.
-4. PostgreSQL Row-Level Security policies on every tenant-scoped table automatically filter rows to match the active tenant context.
+1. Every authenticated request carries tenant authorization context in the JWT token (organization IDs and gym IDs the user is allowed to access).
+2. A request interceptor extracts these claims, resolves the requested active organization or gym context, and stores both authorized scope and active context in a thread-local `TenantContext`.
+3. Before any database query executes, an RLS session customizer sets PostgreSQL session variables for both authorized scope (`app.allowed_*`) and active context (`app.current_*`) using `SET LOCAL`.
+4. PostgreSQL Row-Level Security policies on every tenant-scoped table automatically filter rows to the caller's authorized tenant scope, with location-bound resources additionally filtered to the active working context.
 5. This ensures tenant isolation is enforced at the database level, not just the application level — even a bug in application code cannot leak cross-tenant data.
 
 ---
@@ -395,13 +395,13 @@ GymFlow enforces tenant data isolation at the PostgreSQL layer using Row-Level S
 
 | Data Category | Retention Direction |
 |---|---|
-| **Member operational profile** | Retained only as long as operationally required; minimized on approved erasure request |
-| **Financial and tax records** | Retained for statutory and compliance obligations (multi-year) |
-| **Audit logs** | Retained for governance and forensic review; immutable during retention period |
-| **Notification logs** | Retained only for a limited operational window |
-| **Consent history** | Retained as compliance evidence; never deleted |
+| **Member operational profile** | Retained while the membership relationship is active and for up to 24 months after inactivity unless erasure is approved earlier |
+| **Financial and tax records** | Retained for 8 financial years or longer where statutory obligations require |
+| **Audit logs** | Retained for 7 years minimum; immutable during the retention period |
+| **Notification logs** | Retained for 12 months for operational support and dispute handling |
+| **Consent history** | Retained for 7 years as compliance evidence; never deleted |
 
-Member erasure is implemented as a controlled minimization workflow, not a routine hard delete. Only the minimum legally required references remain after a completed erasure workflow.
+Member erasure is implemented as a controlled minimization workflow, not a routine hard delete. Requests are initiated by the member or an authorized operator, reviewed for legal hold or statutory retention conflicts, approved by a designated privacy owner, and then executed by removing or anonymizing non-required personal data while preserving the minimum legally required references.
 
 ### Incident Response
 
@@ -614,6 +614,7 @@ gymflow/
 ## 15. Backup and Recovery
 
 - **Production data must be restorable** within practical business targets. Recovery planning covers operational data, compliance evidence (audit logs, consent records, financial records), and user-impacting assets (invoices, documents).
+- **Recovery objectives**: Production recovery target is RPO <= 15 minutes for PostgreSQL and RTO <= 4 hours for full operational recovery. Lower environments prioritize reproducibility over aggressive restore targets.
 - **Compliance evidence preservation**: Financial and tax records, audit logs, and consent history are backed up with retention periods aligned to statutory requirements.
 - **Periodic recovery validation**: Backup existence alone is not sufficient. Scheduled recovery drills verify that backups are complete, uncorrupted, and restorable within the defined recovery time objectives.
 - **Database backup strategy**: PostgreSQL backups cover both the primary database and any read replicas. Point-in-time recovery capability is planned for production environments.
@@ -652,4 +653,4 @@ gymflow/
 | MinIO Console | `http://localhost:9001` |
 | Mailpit (with `--profile tools`) | `http://localhost:8025` |
 
-> For the full monorepo structure, Dockerfiles, CI pipeline setup, and Sprint 0 execution milestones, see the [Codebase Setup Plan](impl-plan/codebase-setup.md).
+> This quickstart describes the intended target-state repository layout and local workflow. If supporting artifacts such as `impl-plan/codebase-setup.md`, `contracts/`, `frontend/`, or `infra/` are not yet present in the current repo snapshot, treat those paths as planned deliverables rather than missing runtime requirements.
