@@ -3,6 +3,10 @@ spring:
     name: gymflow-api
   profiles:
     default: local
+  servlet:
+    multipart:
+      max-file-size: ${GYMFLOW_MEMBER_PHOTO_MAX_UPLOAD_SIZE:5MB}
+      max-request-size: ${GYMFLOW_MEMBER_PHOTO_MAX_REQUEST_SIZE:6MB}
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/gymflow}
     username: ${DB_USERNAME:gymflow}
@@ -45,7 +49,21 @@ logging:
 
 gymflow:
   security:
-    authentication-enabled: ${GYMFLOW_SECURITY_AUTHENTICATION_ENABLED:false}
+    authentication-enabled: ${GYMFLOW_SECURITY_AUTHENTICATION_ENABLED}
+  storage:
+    endpoint: ${GYMFLOW_STORAGE_ENDPOINT:http://localhost:9000}
+    access-key: ${GYMFLOW_STORAGE_ACCESS_KEY:gymflow}
+    secret-key: ${GYMFLOW_STORAGE_SECRET_KEY:gymflow123}
+    bucket: ${GYMFLOW_STORAGE_BUCKET:gymflow-local}
+    region: ${GYMFLOW_STORAGE_REGION:us-east-1}
+    path-style-access-enabled: ${GYMFLOW_STORAGE_PATH_STYLE_ACCESS_ENABLED:true}
+  member:
+    photo:
+      max-size-bytes: ${GYMFLOW_MEMBER_PHOTO_MAX_SIZE_BYTES:5242880}
+    qr:
+      signing-secret: ${GYMFLOW_MEMBER_QR_SIGNING_SECRET}
+      ttl: ${GYMFLOW_MEMBER_QR_TTL:PT5M}
+      size: ${GYMFLOW_MEMBER_QR_SIZE:256}
   tenancy:
     headers:
       organization-id: ${GYMFLOW_TENANCY_ORGANIZATION_HEADER:X-Organization-Id}

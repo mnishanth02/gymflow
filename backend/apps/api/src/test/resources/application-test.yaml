@@ -8,3 +8,9 @@ spring:
       - org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
   main:
     lazy-initialization: true
+gymflow:
+  security:
+    authentication-enabled: false
+  member:
+    qr:
+      signing-secret: test-member-qr-signing-secret-012345

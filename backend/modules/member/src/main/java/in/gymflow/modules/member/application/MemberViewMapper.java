@@ -23,7 +23,6 @@ final class MemberViewMapper {
 				member.getId(),
 				member.getOrganizationId(),
 				member.getMemberCode(),
-				member.getCheckInIdentity(),
 				member.getFullName(),
 				member.getEmail(),
 				member.getPhoneNumber(),

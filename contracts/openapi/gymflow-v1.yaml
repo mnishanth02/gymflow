@@ -27,13 +27,7 @@ paths:
       tags:
         - Member
       parameters:
-        - in: header
-          name: X-Organization-Id
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: Organization tenant scope for the member request
+        - $ref: '#/components/parameters/OrganizationIdHeader'
         - in: query
           name: q
           required: false
@@ -57,19 +51,16 @@ paths:
       tags:
         - Member
       parameters:
-        - in: header
-          name: X-Organization-Id
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: Organization tenant scope for the member request
+        - $ref: '#/components/parameters/OrganizationIdHeader'
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CreateMemberRequest'
+              $ref: '#/components/schemas/CreateMemberMultipartRequest'
+            encoding:
+              profile:
+                contentType: application/json
       responses:
         '201':
           description: Member created
@@ -82,25 +73,14 @@ paths:
         '409':
           description: Duplicate member email, phone number, or generated identifier
   /api/v1/members/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - $ref: '#/components/parameters/MemberIdPathParam'
     get:
       operationId: getMemberProfile
       summary: Get member profile
       tags:
         - Member
-      parameters:
-        - in: header
-          name: X-Organization-Id
-          required: true
-          schema:
-            type: string
-            format: uuid
-          description: Organization tenant scope for the member request
-        - in: path
-          name: memberId
-          required: true
-          schema:
-            type: string
-            format: uuid
       responses:
         '200':
           description: Member profile
@@ -112,10 +92,96 @@ paths:
           description: Missing or invalid organization tenant scope
         '404':
           description: Member not found
+    patch:
+      operationId: updateMemberProfile
+      summary: Update member profile
+      description: Omitted fields remain unchanged. Nullable fields may be cleared explicitly by sending null.
+      tags:
+        - Member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRequest'
+      responses:
+        '200':
+          description: Member profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+        '400':
+          description: Missing or invalid organization tenant scope
+        '404':
+          description: Member not found
+        '409':
+          description: Duplicate member email or phone number within the organization
+  /api/v1/members/{memberId}/photo:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - $ref: '#/components/parameters/MemberIdPathParam'
+    put:
+      operationId: replaceMemberPhoto
+      summary: Replace member profile photo
+      tags:
+        - Member
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReplaceMemberPhotoRequest'
+      responses:
+        '204':
+          description: Member profile photo replaced
+        '400':
+          description: Missing or invalid organization tenant scope
+        '404':
+          description: Member not found
+  /api/v1/members/{memberId}/qr:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - $ref: '#/components/parameters/MemberIdPathParam'
+    get:
+      operationId: getMemberQrCode
+      summary: Get member QR code
+      description: Returns a renderable QR artifact backed by a short-lived signed payload rather than the raw check-in identity.
+      tags:
+        - Member
+      responses:
+        '200':
+          description: Member QR code image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Missing or invalid organization tenant scope
+        '404':
+          description: Member not found
 components:
+  parameters:
+    OrganizationIdHeader:
+      in: header
+      name: X-Organization-Id
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Organization tenant scope for the member request
+    MemberIdPathParam:
+      in: path
+      name: memberId
+      required: true
+      schema:
+        type: string
+        format: uuid
   schemas:
-    CreateMemberRequest:
+    CreateMemberProfileRequest:
       type: object
+      additionalProperties: false
       required:
         - fullName
         - phoneNumber
@@ -130,6 +196,47 @@ components:
         phoneNumber:
           type: string
           maxLength: 30
+    CreateMemberMultipartRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - photo
+      properties:
+        profile:
+          $ref: '#/components/schemas/CreateMemberProfileRequest'
+        photo:
+          type: string
+          format: binary
+          description: Required member profile photo file.
+    UpdateMemberRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Merge-style update payload for a member profile.
+      properties:
+        fullName:
+          type: string
+          maxLength: 255
+        email:
+          anyOf:
+            - type: string
+              format: email
+              maxLength: 320
+            - type: 'null'
+        phoneNumber:
+          type: string
+          maxLength: 30
+    ReplaceMemberPhotoRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - photo
+      properties:
+        photo:
+          type: string
+          format: binary
+          description: Replacement member profile photo file.
     MemberSummary:
       type: object
       required:
@@ -165,14 +272,12 @@ components:
         - type: object
           required:
             - organizationId
-            - checkInIdentity
             - updatedAt
           properties:
             organizationId:
               type: string
               format: uuid
-            checkInIdentity:
-              type: string
             updatedAt:
               type: string
               format: date-time
+      description: Public member profile. Raw check-in identity is intentionally not exposed; QR artifacts are retrieved from the dedicated QR endpoint.

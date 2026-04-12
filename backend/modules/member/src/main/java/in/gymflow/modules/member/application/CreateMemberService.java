@@ -4,11 +4,14 @@ import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,6 +37,10 @@ public class CreateMemberService {
 
 	private final DomainEventPublisher domainEventPublisher;
 
+	private final MemberPhotoStorageService memberPhotoStorageService;
+
+	private final TransactionOperations transactionOperations;
+
 	private final CurrentUserProvider currentUserProvider;
 
 	private final CurrentUserAccountResolver currentUserAccountResolver;
@@ -43,26 +50,31 @@ public class CreateMemberService {
 			RequiredOrganizationScopeResolver requiredOrganizationScopeResolver,
 			AuditLogService auditLogService,
 			DomainEventPublisher domainEventPublisher,
+			MemberPhotoStorageService memberPhotoStorageService,
+			TransactionOperations transactionOperations,
 			CurrentUserProvider currentUserProvider,
 			CurrentUserAccountResolver currentUserAccountResolver) {
 		this.memberRepository = memberRepository;
 		this.requiredOrganizationScopeResolver = requiredOrganizationScopeResolver;
 		this.auditLogService = auditLogService;
 		this.domainEventPublisher = domainEventPublisher;
+		this.memberPhotoStorageService = memberPhotoStorageService;
+		this.transactionOperations = transactionOperations;
 		this.currentUserProvider = currentUserProvider;
 		this.currentUserAccountResolver = currentUserAccountResolver;
 	}
 
-	@Transactional
 	public MemberProfile handle(CreateMemberCommand command) {
 		UUID organizationId = this.requiredOrganizationScopeResolver.resolve();
-		String fullName = this.normalizeFullName(command.fullName());
-		String email = this.normalizeEmail(command.email());
-		String phoneNumber = this.normalizePhoneNumber(command.phoneNumber());
+		String fullName = MemberInputNormalizer.normalizeFullName(command.fullName());
+		String email = MemberInputNormalizer.normalizeEmail(command.email());
+		String phoneNumber = MemberInputNormalizer.normalizePhoneNumber(command.phoneNumber());
+		String comparablePhoneNumber = MemberInputNormalizer.comparablePhoneNumber(phoneNumber);
 
-		this.ensureNoDuplicateMember(organizationId, email, phoneNumber);
+		this.ensureNoDuplicateMember(organizationId, email, phoneNumber, comparablePhoneNumber);
 
 		Member member = new Member();
+		member.setId(UUID.randomUUID());
 		member.setOrganizationId(organizationId);
 		member.setMemberCode(this.generateMemberCode(organizationId));
 		member.setCheckInIdentity(UUID.randomUUID().toString());
@@ -70,59 +82,74 @@ public class CreateMemberService {
 		member.setEmail(email);
 		member.setPhoneNumber(phoneNumber);
 		member.setStatus(MemberStatus.ACTIVE);
+		String uploadedObjectKey = this.memberPhotoStorageService.storeProfilePhoto(organizationId, member.getId(), command.photo());
+		member.setProfilePhotoObjectKey(uploadedObjectKey);
+		AtomicBoolean rollbackCleanupRegistered = new AtomicBoolean(false);
 
-		Member savedMember;
 		try {
-			savedMember = this.memberRepository.saveAndFlush(member);
+			return this.transactionOperations.execute(status -> {
+				rollbackCleanupRegistered.set(this.registerRollbackCleanup(uploadedObjectKey, "member creation rollback"));
+				try {
+					Member savedMember = this.memberRepository.saveAndFlush(member);
+					Map<String, Object> auditDetails = new LinkedHashMap<>();
+					auditDetails.put("memberCode", savedMember.getMemberCode());
+					auditDetails.put("status", savedMember.getStatus().name());
+					auditDetails.put("email", MemberAuditSupport.maskEmail(savedMember.getEmail()));
+					auditDetails.put("phoneNumber", MemberAuditSupport.maskPhoneNumber(savedMember.getPhoneNumber()));
+					auditDetails.put("profilePhoto", MemberAuditSupport.photoState(savedMember.getProfilePhotoObjectKey()));
+					this.currentUserProvider.currentSubject().ifPresent(subject -> auditDetails.put("actorSubject", subject));
+					UUID actorUserAccountId = this.currentUserAccountResolver.currentUserAccountId()
+						.orElse(null);
+
+					this.auditLogService.record(new AuditEntry(
+							organizationId,
+							null,
+							actorUserAccountId,
+							"member.created",
+							"member",
+							savedMember.getId(),
+							auditDetails));
+
+					this.domainEventPublisher.publish(new DomainEvent(
+							"member",
+							savedMember.getId(),
+							"member.registered",
+							Map.of(
+									"organizationId", organizationId.toString(),
+									"memberCode", savedMember.getMemberCode(),
+									"status", savedMember.getStatus().name()),
+							null));
+
+					return MemberViewMapper.toProfile(savedMember);
+				}
+				catch (RuntimeException exception) {
+					if (exception instanceof DataIntegrityViolationException dataIntegrityViolationException
+							&& isUniqueMemberConstraintViolation(dataIntegrityViolationException)) {
+						throw new ResponseStatusException(HttpStatus.CONFLICT,
+								"A member with the same email, phone number, or member code already exists in this organization",
+								dataIntegrityViolationException);
+					}
+					throw exception;
+				}
+			});
 		}
-		catch (DataIntegrityViolationException exception) {
-			if (this.isUniqueMemberConstraintViolation(exception)) {
-				throw new ResponseStatusException(HttpStatus.CONFLICT,
-						"A member with the same email, phone number, or member code already exists in this organization",
-						exception);
+		catch (RuntimeException exception) {
+			if (!rollbackCleanupRegistered.get()) {
+				this.memberPhotoStorageService.cleanupObjectQuietly(uploadedObjectKey, "member creation rollback");
 			}
 			throw exception;
 		}
-
-		Map<String, Object> auditDetails = new LinkedHashMap<>();
-		auditDetails.put("memberCode", savedMember.getMemberCode());
-		auditDetails.put("status", savedMember.getStatus().name());
-		auditDetails.put("phoneNumber", savedMember.getPhoneNumber());
-		this.currentUserProvider.currentSubject().ifPresent(subject -> auditDetails.put("actorSubject", subject));
-		UUID actorUserAccountId = this.currentUserAccountResolver.currentUserAccountId()
-			.orElse(null);
-
-		this.auditLogService.record(new AuditEntry(
-				organizationId,
-				null,
-				actorUserAccountId,
-				"member.created",
-				"member",
-				savedMember.getId(),
-				auditDetails));
-
-		this.domainEventPublisher.publish(new DomainEvent(
-				"member",
-				savedMember.getId(),
-				"member.registered",
-				Map.of(
-						"organizationId", organizationId.toString(),
-						"memberCode", savedMember.getMemberCode(),
-						"status", savedMember.getStatus().name()),
-				null));
-
-		return MemberViewMapper.toProfile(savedMember);
 	}
 
-	private void ensureNoDuplicateMember(UUID organizationId, String email, String phoneNumber) {
+	private void ensureNoDuplicateMember(UUID organizationId, String email, String phoneNumber, String comparablePhoneNumber) {
 		if (StringUtils.hasText(email) && this.memberRepository.existsByOrganizationIdAndEmailIgnoreCase(organizationId, email)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
-					"A member with email '" + email + "' already exists in this organization");
+					"A member with the same email, phone number, or member code already exists in this organization");
 		}
 
-		if (this.memberRepository.existsByOrganizationIdAndPhoneNumber(organizationId, phoneNumber)) {
+		if (this.memberRepository.existsByOrganizationIdAndComparablePhoneNumber(organizationId, comparablePhoneNumber)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
-					"A member with phone number '" + phoneNumber + "' already exists in this organization");
+					"A member with the same email, phone number, or member code already exists in this organization");
 		}
 	}
 
@@ -137,40 +164,30 @@ public class CreateMemberService {
 		throw new IllegalStateException("Unable to allocate a unique member code");
 	}
 
-	private String normalizeFullName(String fullName) {
-		if (!StringUtils.hasText(fullName)) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Full name is required");
+	private boolean registerRollbackCleanup(String objectKey, String reason) {
+		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+			return false;
 		}
-		return fullName.trim().replaceAll("\\s+", " ");
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCompletion(int status) {
+				if (status == STATUS_ROLLED_BACK) {
+					memberPhotoStorageService.cleanupObjectQuietly(objectKey, reason);
+				}
+			}
+		});
+		return true;
 	}
 
-	private String normalizeEmail(String email) {
-		if (!StringUtils.hasText(email)) {
-			return null;
-		}
-		return email.trim().toLowerCase(Locale.ROOT);
+	static boolean isUniqueMemberConstraintViolation(DataIntegrityViolationException exception) {
+		return exceptionMessageContains(exception, "uk_members_org_member_code")
+				|| exceptionMessageContains(exception, "uk_members_org_check_in_identity")
+				|| exceptionMessageContains(exception, "uk_members_org_email")
+				|| exceptionMessageContains(exception, "uk_members_org_phone_number")
+				|| exceptionMessageContains(exception, "uk_members_org_phone_number_comparable");
 	}
 
-	private String normalizePhoneNumber(String phoneNumber) {
-		if (!StringUtils.hasText(phoneNumber)) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phone number is required");
-		}
-		String trimmedPhoneNumber = phoneNumber.trim();
-		String digitsOnly = trimmedPhoneNumber.replaceAll("\\D", "");
-		if (!StringUtils.hasText(digitsOnly)) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phone number is required");
-		}
-		return trimmedPhoneNumber.startsWith("+") ? "+" + digitsOnly : digitsOnly;
-	}
-
-	private boolean isUniqueMemberConstraintViolation(DataIntegrityViolationException exception) {
-		return this.exceptionMessageContains(exception, "uk_members_org_member_code")
-				|| this.exceptionMessageContains(exception, "uk_members_org_check_in_identity")
-				|| this.exceptionMessageContains(exception, "uk_members_org_email")
-				|| this.exceptionMessageContains(exception, "uk_members_org_phone_number");
-	}
-
-	private boolean exceptionMessageContains(Throwable throwable, String fragment) {
+	private static boolean exceptionMessageContains(Throwable throwable, String fragment) {
 		Throwable current = throwable;
 		while (current != null) {
 			String message = current.getMessage();

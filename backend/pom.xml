@@ -23,6 +23,7 @@
 		<module>libs/common</module>
 		<module>libs/events</module>
 		<module>libs/security</module>
+		<module>libs/storage</module>
 		<module>libs/tenancy</module>
 		<module>libs/testing</module>
 		<module>modules/gym</module>
@@ -39,10 +40,18 @@
 		<springdoc-openapi.version>2.8.6</springdoc-openapi.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
+		<aws-sdk.version>2.31.64</aws-sdk.version>
 	</properties>
 
 	<dependencyManagement>
 		<dependencies>
+			<dependency>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>${aws-sdk.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
 			<dependency>
 				<groupId>in.gymflow</groupId>
 				<artifactId>gymflow-common</artifactId>
@@ -56,6 +65,11 @@
 			<dependency>
 				<groupId>in.gymflow</groupId>
 				<artifactId>gymflow-security</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>in.gymflow</groupId>
+				<artifactId>gymflow-storage</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

@@ -17,6 +17,7 @@
         </processorPath>
         <module name="gymflow-testing" />
         <module name="gymflow-tenancy" />
+        <module name="gymflow-storage" />
         <module name="gymflow-module-gym" />
         <module name="gymflow-security" />
         <module name="gymflow-module-identity" />
@@ -37,6 +38,7 @@
       <module name="gymflow-module-identity" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-module-member" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-security" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
+      <module name="gymflow-storage" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-tenancy" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-testing" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
     </option>

@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-GymFlow is a multi-tenant gym management platform delivering **130+ features** across **9 modules** and **4 phases**. This document consolidates all functional requirements from the product planning documentation into a single, phase-wise, module-wise reference.
+GymFlow is a multi-tenant gym management platform delivering **130+ features** across **9 core modules**, **platform foundation work**, and a **Phase 4 marketplace and wellness expansion**. This document consolidates all functional requirements from the product planning documentation into a single, phase-wise, module-wise reference.
 
 **Phases:**
 - **Phase 1a — Core Operations MVP** (~35 features): Member lifecycle, billing, check-in, dashboard
@@ -10,6 +10,8 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 - **Phase 2 — Engagement + CRM + POS** (~40-45 features): Gamification, CRM, POS, group classes, refunds, churn scoring, offline resilience
 - **Phase 3 — Enterprise & Native App** (~25 features): Multi-currency, white-label, native app, public API, SSO
 - **Phase 4 — Marketplace & Wellness** (~12+ features): Trainer marketplace, wearables, AI chatbot, wellness expansion
+
+**Priority model:** `P0`, `P1`, and `P2` are **phase-relative** priorities. A `P0` item is required to complete that phase successfully; it is not automatically part of the initial Phase 1a MVP.
 
 **Modules:**
 1. Member Lifecycle Management
@@ -21,6 +23,26 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 7. Operations & Analytics
 8. POS & Retail
 9. Digital Content & Online Training
+
+### Current Workspace Validation and Module 1 Start Point
+
+| Area | Current workspace state | Start implication |
+|------|-------------------------|-------------------|
+| Backend foundation | `backend\` multi-module build passes `.\mvnw.cmd verify`; gym, member, tenancy, audit, and outbox foundations already exist | Backend-first Module 1 work can continue now |
+| Member lifecycle | Member schema, tests, OpenAPI contract, and `POST/GET /api/v1/members` endpoints already exist | Module 1 is already started; treat the next slice as expansion, not greenfield setup |
+| Identity / access | `user_accounts` and security wiring exist, but login, refresh, and endpoint-level RBAC enforcement are not complete yet | Full operator/member access control is still a blocker for sensitive Module 1 workflows |
+| Billing / notifications | Membership plans, payments, and notification delivery infrastructure are not implemented yet | Automated lifecycle rules and renewal messaging cannot be completed yet |
+| Frontend / PWA | `frontend\` is currently empty | M1.8 and push-led member flows cannot begin until the frontend foundation exists |
+
+**Start recommendation:** Start Module 1 now as a **backend-first continuation**, not as a greenfield module. The current workspace is ready for `M1.1`, `M1.3`, and a manual first release of `M1.4`. It is **not** yet ready to claim end-to-end completion of `M1.5`-`M1.8`.
+
+**Recommended build sequence from the current workspace:**
+1. Keep the backend foundation green (`.\mvnw.cmd verify` from `backend\`).
+2. Complete the operator-side member backend slice: registration hardening, richer search/filtering, manual status transitions, and contract/test coverage.
+3. Implement authentication and RBAC enforcement for member operations.
+4. Add gym settings and membership-plan foundations required for automated lifecycle logic.
+5. Build check-in and access-control workflows on top of status rules and gym context.
+6. Add notifications and the member-facing frontend/PWA after the backend flows exist.
 
 ---
 
@@ -80,18 +102,22 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 ### 3.1 Module 1: Member Lifecycle
 
+**Execution note from the current workspace:** build Module 1 in this order: `M1.1 -> M1.3 -> M1.4 (manual states first) -> P2/P3 -> M4.2 + M7.6 -> M1.6 -> M1.5 -> M1.7 -> P4 + M5.5 -> M1.8`. `M1.2` can be delivered once the core member model and duplicate rules are stable.
+
 | ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
 |----|---------|----------|-------------|---------------------|--------------|
 | M1.1 | Member Registration & Profile | P0 | Member onboarding, profile capture, photo/waiver touchpoints, duplicate prevention, QR-based identity, and audit trail for profile changes. | • Member registers with required fields and photo<br>• Duplicate detection prevents re-registration within tenant scope<br>• Profile changes produce audit entries<br>• QR code generated for check-in identity | Roles & Permissions |
 | M1.2 | Bulk Member Import | P0 | Structured CSV/file import for gym onboarding and migration with validation, duplicate handling, and clear operator feedback. | • Import accepts structured file with validation before commit<br>• Duplicates, failures, and skipped rows clearly reported<br>• Large imports do not block day-to-day workflows<br>• Import history visible to operators | M1.1 |
 | M1.3 | Member Search & Filtering | P0 | Fast search across member identifiers with filters for status, dates, engagement, and tags. Supports saved views and bulk actions. | • Search returns results across name, phone, email, and member ID<br>• Filters by membership state, date range, and tags<br>• Saved filter presets can be created and reused<br>• Bulk actions executable from filtered results | M1.1 |
-| M1.4 | Membership Status Management | P0 | Clear lifecycle states (active, paused, expired, suspended, cancelled) with automatic transitions and manual override capability. | • Status transitions follow defined business rules<br>• Automatic status updates trigger on expiry and payment events<br>• Manual overrides require reason capture and produce audit entries<br>• Status affects access, billing, communication, and reporting | M1.1, M4.2 |
-| M1.5 | Member Check-In / Check-Out | P0 | Online check-in flows with phone lookup fallback, visit tracking, occupancy visibility, and attendance reporting. | • Member checks in via QR code or phone lookup<br>• Visit recorded with timestamp and location<br>• Real-time occupancy count visible to operators<br>• Daily and weekly attendance reports available | M1.1, M1.6 |
-| M1.6 | Access Control Enforcement | P0 | Real-time access decision at check-in with clear allow/deny outcomes, denial reason visibility, and controlled override with audit trail. | • Access granted or denied based on membership status and business rules<br>• Staff sees denial reason for blocked members<br>• Override path available with mandatory audit trail<br>• Suspended/expired members denied by default | M1.4, Roles & Permissions |
+| M1.4 | Membership Status Management | P0 | Clear lifecycle states (active, paused, expired, suspended, cancelled) with automatic transitions and manual override capability. Phase this in with manual transitions first, then automate renewal/expiry changes once plans and billing are live. | • Status transitions follow defined business rules<br>• Automatic status updates trigger on expiry and payment events once membership plans and billing are live<br>• Manual overrides require reason capture and produce audit entries<br>• Status affects access, billing, communication, and reporting | M1.1; M4.2 for automated plan-linked transitions |
+| M1.5 | Member Check-In / Check-Out | P0 | Online check-in flows with phone lookup fallback, visit tracking, occupancy visibility, and attendance reporting. | • Member checks in via QR code or phone lookup<br>• Visit recorded with timestamp and location<br>• Real-time occupancy count visible to operators<br>• Daily and weekly attendance reports available | M1.4, M1.6, M7.6 |
+| M1.6 | Access Control Enforcement | P0 | Real-time access decision at check-in with clear allow/deny outcomes, denial reason visibility, and controlled override with audit trail. Start with policy-driven member-status rules, then extend with plan-linked enforcement after billing is live. | • Access granted or denied based on membership status and business rules<br>• Staff sees denial reason for blocked members and the governing rule<br>• Override path available with mandatory audit trail<br>• Suspended/expired members denied by default | M1.4, P3, M7.6; M4.2 for plan-linked enforcement |
 | M1.7 | Expiry & Renewal Communications | P0 | Automated renewal reminders before expiry, day-of notifications, and post-expiry win-back sequences with gym-level template control. | • Pre-expiry reminders sent at configurable intervals<br>• Day-of-expiry notification delivered<br>• Post-expiry win-back sequence triggered automatically<br>• Gym controls template content, timing, and channel mix | M1.4, M5.1–M5.5 |
-| M1.8 | Self-Service Member Portal / PWA | P0 | Member-facing PWA for profile, membership, bookings, invoices, check-in identity, and push notifications. | • Member views and edits own profile<br>• Membership status, bookings, and invoices accessible<br>• Push notifications delivered for lifecycle events<br>• PWA installable on mobile devices | M1.1, M5.5 |
+| M1.8 | Self-Service Member Portal / PWA | P0 | Member-facing PWA for profile, membership, bookings, invoices, check-in identity, and push notifications. | • Member views and edits own profile<br>• Membership status, bookings, and invoices accessible<br>• Push notifications delivered for lifecycle events<br>• PWA installable on mobile devices | P4, M1.1, M5.5 |
 
 ### 3.2 Module 2: Trainer & Staff
+
+**Sequencing note:** `M2.2` is intentionally deferred to Phase 1b. Phase 1a booking assumes trainers are created and activated internally by operators; the guided onboarding workflow is not required for the first booking release.
 
 | ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
 |----|---------|----------|-------------|---------------------|--------------|
@@ -117,7 +143,7 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 | M4.4 | Commission Splits | P0 | Separation of gym revenue and trainer payables with automatic or internal payout handling and exception visibility. | • System calculates commission split per completed session<br>• Gym revenue and trainer payable amounts clearly separated<br>• Manager sees exceptions and failed payout situations<br>• Supports automatic and manual payout modes | M2.3, M3.1 |
 | M4.5 | Tax-Compliant Invoicing | P0 | Invoice generation aligned with India-first compliance (GST), tax breakup, credit notes, and export readiness. | • Invoices include tax breakup and required business identifiers<br>• Credit notes generated for refund-linked invoice adjustments<br>• Invoices exportable for compliance workflows<br>• GST-compliant format for India operations | M4.3 |
 | M4.6 | Payment Status Tracking | P0 | Shared payment lifecycle across billing, booking, and POS with operator/member visibility and reporting alignment. | • All payments follow unified status lifecycle (see §9)<br>• Payment status visible to operators and members<br>• Status changes drive notifications and reporting<br>• Consistent across membership, booking, and POS flows | M4.1 |
-| M4.8 | Cash / Offline Payment Entry | P0 | Staff-assisted offline collection with verification, reconciliation path, and fraud-aware approval for high-risk entries. | • Staff records cash/offline payment with amount and reason<br>• Verification workflow for offline entries<br>• High-value entries require manager approval<br>• Reconciliation report available for operators | M4.1, Roles & Permissions |
+| M4.8 | Cash / Offline Payment Entry | P0 | Staff-assisted offline collection with verification, reconciliation path, and fraud-aware approval for high-risk entries. | • Staff records cash/offline payment with amount and reason<br>• Verification workflow for offline entries<br>• High-value entries require manager approval<br>• Reconciliation report available for operators | Roles & Permissions, M7.6 |
 
 ### 3.5 Module 5: Notifications & Engagement
 
@@ -127,7 +153,9 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 | M5.2 | Email Notifications | P0 | Transactional and operational email with responsive templates for confirmations, invoices, and reminders. | • Emails sent for confirmations, invoices, and reminders<br>• Responsive templates render correctly on mobile and desktop<br>• Delivery and complaint metrics tracked<br>• Unsubscribe mechanism available for non-transactional emails | — |
 | M5.3 | WhatsApp Notifications | P0 | WhatsApp as primary India-market channel for confirmations, receipts, reminders, payment links, and follow-ups with consent management. | • WhatsApp messages sent for key business events<br>• Explicit consent collected before sending<br>• Template governance aligned with WhatsApp Business API<br>• SMS fallback for undeliverable WhatsApp messages | M5.1 |
 | M5.4 | In-App Notifications | P0 | Real-time notifications inside the product with role-aware relevance, read/unread state, and notification history. | • Notifications appear in real-time within the application<br>• Content filtered by user role (manager, trainer, staff, member)<br>• Read/unread state tracked per notification<br>• Short-term notification history accessible | — |
-| M5.5 | Push Notifications / PWA | P0 | PWA-based push for reminders and timely prompts with user preference controls by notification category. | • Push notifications delivered to PWA-installed devices<br>• User controls notification preferences by category<br>• Reminders for upcoming bookings and expiry delivered via push<br>• Graceful degradation when push is not available | M1.8 |
+| M5.5 | Push Notifications / PWA | P0 | PWA-based push for reminders and timely prompts with user preference controls by notification category. | • Push notifications delivered to PWA-installed devices<br>• User controls notification preferences by category<br>• Reminders for upcoming bookings and expiry delivered via push<br>• Graceful degradation when push is not available | P4 |
+
+**External rollout prerequisites:** production use of `M5.1`-`M5.3` requires SMS DLT registration, WhatsApp Business approval, and verified email-domain setup. These integrations should be treated as rollout gates, not day-one assumptions.
 
 ### 3.6 Module 7: Operations & Analytics
 
@@ -170,9 +198,9 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 | ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
 |----|---------|----------|-------------|---------------------|--------------|
-| M3.4 | Booking Cancellation | P1 | Configurable cancellation policy with penalty visibility before confirmation, capacity release, and refund/notification alignment. | • Cancellation policy configurable per gym<br>• Penalty amount displayed before member confirms cancellation<br>• Cancelled slot released back to availability pool<br>• Refund and notification workflows triggered on cancellation | M3.1, M4.10, M5.1–M5.5 |
+| M3.4 | Booking Cancellation | P1 | Configurable cancellation policy with penalty visibility before confirmation, capacity release, and refund/notification alignment. Phase 2 extends this with the full dispute/refund workflow in `M4.10`. | • Cancellation policy configurable per gym<br>• Penalty amount displayed before member confirms cancellation<br>• Cancelled slot released back to availability pool<br>• Refund and notification workflows triggered on cancellation | M3.1, M4.3, M5.1–M5.5 |
 | M3.5 | Booking Reschedule | P1 | Rescheduling through available alternative slots with controlled reschedule limits and consistent communication. | • Member reschedules to an available alternative slot<br>• Reschedule count limits enforced per policy<br>• Updated booking details communicated to both parties<br>• Original slot released back to availability | M3.1, M3.2 |
-| M3.6 | No-Show Handling | P1 | Member and trainer no-show outcome handling with escalation rules for repeated no-shows and links to refund/performance flows. | • No-show recorded after configurable grace period<br>• Repeated no-shows trigger escalation or flagging<br>• No-show linked to refund workflow where applicable<br>• No-show data feeds trainer performance metrics | M3.1, M4.10 |
+| M3.6 | No-Show Handling | P1 | Member and trainer no-show outcome handling with escalation rules for repeated no-shows and links to refund/performance flows. Phase 2 extends this with the full dispute/refund workflow in `M4.10`. | • No-show recorded after configurable grace period<br>• Repeated no-shows trigger escalation or flagging<br>• No-show linked to refund workflow where applicable<br>• No-show data feeds trainer performance metrics | M3.1, M4.3 |
 | M3.7 | Member Session Confirmation | P1 | Post-session confirmation for trust and dispute reduction with manager review path and payout/reporting linkage. | • Member confirms session completion after delivery<br>• Disputed sessions routed to manager for review<br>• Confirmed completion triggers payout and reporting updates<br>• Unconfirmed sessions flagged after configurable timeout | M3.1, M4.4 |
 
 ### 4.4 Module 4: Billing & Payments
@@ -205,13 +233,13 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 | ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
 |----|---------|----------|-------------|---------------------|--------------|
+| M1.10 | Churn Risk Scoring | P1 | Member-retention risk visibility with at-risk cohort identification, triggered retention actions, and effectiveness tracking. | • Members assigned risk score based on engagement signals<br>• At-risk cohorts identifiable via dashboard or report<br>• Retention actions triggered automatically for high-risk members<br>• Feedback loop measures whether interventions reduce churn | M1.1, M7.2 |
 | M1.11 | Workout Logging | P2 | Track member workout activity and progress inputs within the platform. | • Member logs workouts with exercises, sets, reps, and weights<br>• Workout history viewable with date filters<br>• Progress trends visible over time | M1.1, M1.8 |
 | M1.12 | Progress Photos | P2 | Progress documentation over time with photo capture and comparison views. | • Member uploads progress photos with date stamps<br>• Side-by-side comparison view available<br>• Photos stored securely with member-only access by default | M1.1, M1.8 |
 | M1.13 | Body Measurements | P2 | Structured measurement tracking (weight, body fat, circumferences) with trend visibility. | • Member or trainer records body measurements<br>• Trend charts show progress over time<br>• Measurement history exportable | M1.1 |
 | M1.14 | Member Feedback | P2 | Feedback and complaint capture from members with routing and resolution tracking. | • Member submits feedback or complaint via portal<br>• Feedback routed to appropriate staff for resolution<br>• Resolution status tracked and visible to member | M1.1, M1.8 |
 | M1.15 | Family / Group Accounts | P2 | Shared-account relationships for grouped billing or household workflows. | • Family/group accounts link multiple members under one billing entity<br>• Shared payment and invoice views available<br>• Individual member profiles maintained within the group | M1.1, M4.3 |
 | M1.16 | Online Signup from Website | P2 | Website-originated conversion into operational membership flows. | • Prospect signs up via embeddable website form<br>• Signup data flows into member registration pipeline<br>• Conversion tracked from lead source to active member | M1.1, M6.1 |
-| M1.10 | Churn Risk Scoring | P1 | Member-retention risk visibility with at-risk cohort identification, triggered retention actions, and effectiveness tracking. | • Members assigned risk score based on engagement signals<br>• At-risk cohorts identifiable via dashboard or report<br>• Retention actions triggered automatically for high-risk members<br>• Feedback loop measures whether interventions reduce churn | M1.1, M7.2 |
 
 ### 5.2 Module 2: Trainer & Staff (Enhanced)
 
@@ -241,8 +269,8 @@ GymFlow is a multi-tenant gym management platform delivering **130+ features** a
 
 | ID | Feature | Priority | Description | Acceptance Criteria | Dependencies |
 |----|---------|----------|-------------|---------------------|--------------|
-| M4.13 | Package / Class Pack Sales | P0 | Multi-session or packaged sales beyond standard memberships with balance tracking. | • Operator creates class packs with session count and pricing<br>• Member purchases pack and sees remaining balance<br>• Sessions deducted from pack on booking completion<br>• Pack expiry enforced where configured | M4.1, M3.1 |
 | M4.10 | Refund & Dispute Workflow | P0 | Full refund lifecycle (request → review → approval → processing) with partial/full support, credit notes, and dispute tracking. | • Refund request initiated by member or staff<br>• Approval workflow with manager review<br>• Partial and full refunds supported<br>• Credit notes and dispute resolution notes tracked | M4.3, M4.5 |
+| M4.13 | Package / Class Pack Sales | P0 | Multi-session or packaged sales beyond standard memberships with balance tracking. | • Operator creates class packs with session count and pricing<br>• Member purchases pack and sees remaining balance<br>• Sessions deducted from pack on booking completion<br>• Pack expiry enforced where configured | M4.1, M3.1 |
 
 ### 5.5 Module 5: Notifications & Engagement (Gamification)
 

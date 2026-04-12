@@ -30,6 +30,9 @@ public class Member extends OrganizationScopedEntity {
 	@Column(nullable = false)
 	private String phoneNumber;
 
+	@Column(length = 512)
+	private String profilePhotoObjectKey;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private MemberStatus status = MemberStatus.ACTIVE;

@@ -31,6 +31,10 @@
 		</dependency>
 		<dependency>
 			<groupId>in.gymflow</groupId>
+			<artifactId>gymflow-storage</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>in.gymflow</groupId>
 			<artifactId>gymflow-tenancy</artifactId>
 		</dependency>
 		<dependency>

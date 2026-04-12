@@ -9,7 +9,6 @@ public record MemberProfile(
 		UUID id,
 		UUID organizationId,
 		String memberCode,
-		String checkInIdentity,
 		String fullName,
 		String email,
 		String phoneNumber,

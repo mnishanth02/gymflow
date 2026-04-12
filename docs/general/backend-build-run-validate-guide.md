@@ -55,6 +55,8 @@ This starts:
 
 - PostgreSQL
 - Kafka
+- MinIO
+- MinIO bucket bootstrap for `gymflow-local`
 
 Optional check:
 
@@ -66,6 +68,8 @@ Expected result:
 
 - containers should be running
 - PostgreSQL should become healthy
+- MinIO should be running
+- `minio-init` should complete successfully once the bucket exists
 
 ## 2. Set JDK 25 for the Session
 

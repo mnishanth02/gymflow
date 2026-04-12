@@ -53,6 +53,14 @@ This root-level `PROGRESS.md` file is the single implementation tracker for work
 | TASK-009 | Add reusable seed data in `infra/seed/backend-validation-seed.sql` for organizations and gyms. | ✅ | 2026-04-12 |
 | TASK-010 | Update `docs/general/backend-build-run-validate-guide.md` for the multi-module run command and reusable seed usage. | ✅ | 2026-04-12 |
 
+### Implementation Phase 4
+
+- **GOAL-004**: Apply the safest currently-supported authorization hardening to member APIs.
+
+| Task | Description | Completed | Date |
+| ---- | ----------- | --------- | ---- |
+| TASK-011 | Enforce organization-scoped operator-role checks on member APIs using existing `role_assignments` data; trainer-assigned and member-self RBAC remain pending richer authorization primitives. | ✅ | 2026-04-12 |
+
 ## 3. Alternatives
 
 - **ALT-001**: Track every file-level change individually. Rejected because it creates noise from IDE/config churn and obscures product progress.
@@ -74,17 +82,21 @@ This root-level `PROGRESS.md` file is the single implementation tracker for work
 - **FILE-006**: `infra/seed/backend-validation-seed.sql` — reusable validation seed data.
 - **FILE-007**: `docs/general/backend-build-run-validate-guide.md` — backend operator validation guide.
 - **FILE-008**: `backend/pom.xml` and `backend/apps/api/pom.xml` — module composition updates.
+- **FILE-009**: `backend/modules/member/src/main/java/in/gymflow/modules/member/api/MemberAuthorization.java` — organization-scoped member endpoint RBAC hooks.
+- **FILE-010**: `backend/modules/member/src/test/java/in/gymflow/modules/member/api/MemberAuthorizationTests.java` — member authorization coverage.
 
 ## 6. Testing
 
 - **TEST-001**: Controller request/response tests in `backend/modules/member/src/test/java/in/gymflow/modules/member/api/MemberControllerTests.java`.
 - **TEST-002**: Service behavior tests in `backend/modules/member/src/test/java/in/gymflow/modules/member/application/CreateMemberServiceTests.java`.
 - **TEST-003**: Maven verify flow for the multi-module backend once Docker and Testcontainers are available.
+- **TEST-004**: Member authorization and security annotation tests in `backend/modules/member/src/test/java/in/gymflow/modules/member/api/MemberAuthorizationTests.java` and `MemberControllerSecurityAnnotationsTests.java`.
 
 ## 7. Risks & Assumptions
 
 - **RISK-001**: Tracking still depends on humans or agents grouping work into implementation slices; borderline docs/config changes may need policy tuning.
 - **RISK-002**: The member module currently establishes a foundation only; wider lifecycle workflows beyond create/list/get are not yet tracked as implemented.
+- **RISK-003**: Member APIs can now enforce only organization-scoped operator roles from `role_assignments`; gym-scoped trainer/member-self authorization still needs explicit scope linkage before release-complete RBAC exists.
 - **ASSUMPTION-001**: Build and validation doc changes are implementation-relevant when they directly enable current backend flows.
 - **ASSUMPTION-002**: IDE-local changes such as `.idea/**` and `.vscode/**` are not part of product implementation tracking.
 
