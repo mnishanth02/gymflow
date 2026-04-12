@@ -27,9 +27,16 @@ public class TenantContextFilter extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
 		try {
-			TenantContext tenantContext = new TenantContext(
-					this.readUuidHeader(request, this.tenancyProperties.getHeaders().getOrganizationId()),
-					this.readUuidHeader(request, this.tenancyProperties.getHeaders().getGymId()));
+			TenantContext tenantContext;
+			try {
+				tenantContext = new TenantContext(
+						this.readUuidHeader(request, this.tenancyProperties.getHeaders().getOrganizationId()),
+						this.readUuidHeader(request, this.tenancyProperties.getHeaders().getGymId()));
+			}
+			catch (ResponseStatusException exception) {
+				response.sendError(exception.getStatusCode().value(), exception.getReason());
+				return;
+			}
 
 			if (tenantContext.hasScope()) {
 				this.tenantContextHolder.setCurrentTenant(tenantContext);
