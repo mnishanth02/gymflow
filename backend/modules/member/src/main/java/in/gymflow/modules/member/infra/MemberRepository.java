@@ -97,4 +97,29 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 			""")
 	List<Member> searchByOrganizationId(@Param("organizationId") UUID organizationId, @Param("query") String query, @Param("phoneQuery") String phoneQuery);
 
+	@Query("select lower(member.email) from Member member where member.organizationId = :organizationId and member.email is not null")
+	List<String> findAllEmailsByOrganizationId(@Param("organizationId") UUID organizationId);
+
+	@Query(value = """
+			select case
+				when regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g') ~ '^091\\d{10}$'
+					then substring(regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g') from 4)
+				when regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g') ~ '^0\\d{10}$'
+					then substring(regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g') from 2)
+				when regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g') ~ '^91\\d{10}$'
+					then substring(regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g') from 3)
+				else case
+						when left(coalesce(member.phone_number, ''), 1) = '+'
+							then '+' || regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g')
+						else regexp_replace(coalesce(member.phone_number, ''), '\\D', '', 'g')
+					end
+			end
+			from members member
+			where member.organization_id = :organizationId
+			""", nativeQuery = true)
+	List<String> findAllComparablePhonesByOrganizationId(@Param("organizationId") UUID organizationId);
+
+	@Query("select member.memberCode from Member member where member.organizationId = :organizationId")
+	List<String> findAllMemberCodesByOrganizationId(@Param("organizationId") UUID organizationId);
+
 }

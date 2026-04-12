@@ -1,5 +1,7 @@
 package in.gymflow.modules.member.domain;
 
+import java.util.UUID;
+
 import in.gymflow.tenancy.OrganizationScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,6 +34,8 @@ public class Member extends OrganizationScopedEntity {
 
 	@Column(length = 512)
 	private String profilePhotoObjectKey;
+
+	private UUID importSessionId;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)

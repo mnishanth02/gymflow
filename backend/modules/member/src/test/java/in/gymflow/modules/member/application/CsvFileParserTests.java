@@ -20,7 +20,7 @@ class CsvFileParserTests {
 		Map<String, String> row = result.rows().getFirst().data();
 		assertThat(row.get("full_name")).isEqualTo("Rahul Sharma");
 		assertThat(row.get("email")).isEqualTo("rahul@example.com");
-		assertThat(row.get("phone_number")).isEqualTo("'+919876543210");
+		assertThat(row.get("phone_number")).isEqualTo("+919876543210");
 		assertThat(row.get("member_code")).isEmpty();
 		assertThat(row.get("status")).isEqualTo("ACTIVE");
 	}
@@ -63,8 +63,7 @@ class CsvFileParserTests {
 		CsvFileParser.ParsedCsv result = CsvFileParser.parse(csv.getBytes(StandardCharsets.UTF_8));
 
 		assertThat(result.rows().getFirst().data().get("full_name")).isEqualTo("Rahul Sharma");
-		assertThat(result.rows().getFirst().data().get("phone_number")).isEqualTo("'+919876543210");
-	}
+		assertThat(result.rows().getFirst().data().get("phone_number")).isEqualTo("+919876543210");	}
 
 	@Test
 	void caseInsensitiveHeaders(){
@@ -99,22 +98,25 @@ class CsvFileParserTests {
 
 	@Test
 	void sanitizesFormulaInjection() {
-		String csv = "full_name,phone_number\n=CMD(),+919876543210\n";
+		String csv = "full_name,phone_number,email\nRahul,+919876543210,=CMD()\n";
 		CsvFileParser.ParsedCsv result = CsvFileParser.parse(csv.getBytes(StandardCharsets.UTF_8));
 
-		assertThat(result.rows().getFirst().data().get("full_name")).isEqualTo("'=CMD()");
+		assertThat(result.rows().getFirst().data().get("email")).isEqualTo("'=CMD()");
 	}
 
 	@Test
 	void sanitizesVariousFormulaPrefixes() {
-		String csv = "full_name,phone_number,email,member_code\n+test,+919876543210,-test,@test\n";
+		String csv = "full_name,phone_number,email,member_code\n+test,+919876543210,=evil,@test\n";
 		CsvFileParser.ParsedCsv result = CsvFileParser.parse(csv.getBytes(StandardCharsets.UTF_8));
 
 		Map<String, String> row = result.rows().getFirst().data();
-		assertThat(row.get("full_name")).isEqualTo("'+test");
-		assertThat(row.get("phone_number")).isEqualTo("'+919876543210");
-		assertThat(row.get("email")).isEqualTo("'-test");
-		assertThat(row.get("member_code")).isEqualTo("'@test");
+		// full_name, phone_number, member_code are exempt from sanitization
+		assertThat(row.get("full_name")).isEqualTo("+test");
+		assertThat(row.get("phone_number")).isEqualTo("+919876543210");
+		// email is sanitized for = and @ prefixes
+		assertThat(row.get("email")).isEqualTo("'=evil");
+		// member_code is exempt from sanitization
+		assertThat(row.get("member_code")).isEqualTo("@test");
 	}
 
 	@Test

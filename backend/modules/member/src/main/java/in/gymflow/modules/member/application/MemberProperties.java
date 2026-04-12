@@ -24,6 +24,9 @@ public class MemberProperties {
 	@Valid
 	private Qr qr = new Qr();
 
+	@Valid
+	private Import importConfig = new Import();
+
 	@Setter
 	@Getter
 	public static class Photo {
@@ -48,6 +51,21 @@ public class MemberProperties {
 
 		@Min(128)
 		private int size = 256;
+
+	}
+
+	@Setter
+	@Getter
+	public static class Import {
+
+		@Min(1)
+		private long maxFileSizeBytes = 10L * 1024 * 1024;
+
+		@Min(1)
+		private int maxRows = 5_000;
+
+		@Min(1)
+		private int batchSize = 100;
 
 	}
 

@@ -19,7 +19,9 @@ final class CsvFileParser {
 
 	private static final byte[] UTF8_BOM = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
 
-	private static final Set<Character> FORMULA_PREFIXES = Set.of('=', '+', '-', '@');
+	private static final Set<Character> FORMULA_PREFIXES = Set.of('=', '@');
+
+	private static final Set<String> SANITIZE_EXEMPT_HEADERS = Set.of("phone_number", "full_name", "member_code");
 
 	static final Set<String> REQUIRED_HEADERS = Set.of("full_name", "phone_number");
 
@@ -59,8 +61,10 @@ final class CsvFileParser {
 
 				Map<String, String> rowData = new LinkedHashMap<>();
 				for (int index = 0; index < headers.size(); index++) {
-					String value = index < line.length ? sanitizeValue(line[index].trim()) : "";
-					rowData.put(headers.get(index), value);
+					String header = headers.get(index);
+					String rawValue = index < line.length ? line[index].trim() : "";
+					String value = SANITIZE_EXEMPT_HEADERS.contains(header) ? rawValue : sanitizeValue(rawValue);
+					rowData.put(header, value);
 				}
 				rows.add(new ParsedRow(rowNumber, rowData));
 				rowNumber++;

@@ -31,6 +31,11 @@ public class MemberAuthorization {
 			"MANAGER",
 			"STAFF");
 
+	private static final Set<String> IMPORT_MEMBER_ROLE_CODES = Set.of(
+			"SUPER_ADMIN",
+			"GYM_OWNER",
+			"MANAGER");
+
 	private final GymflowSecurityProperties securityProperties;
 
 	private final CurrentUserAccountResolver currentUserAccountResolver;
@@ -60,6 +65,10 @@ public class MemberAuthorization {
 
 	public boolean canUpdateMembers() {
 		return this.hasOrganizationRole(UPDATE_MEMBER_ROLE_CODES);
+	}
+
+	public boolean canImportMembers() {
+		return this.hasOrganizationRole(IMPORT_MEMBER_ROLE_CODES);
 	}
 
 	private boolean hasOrganizationRole(Set<String> roleCodes) {
