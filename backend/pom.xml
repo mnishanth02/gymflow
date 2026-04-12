@@ -27,6 +27,7 @@
 		<module>libs/testing</module>
 		<module>modules/gym</module>
 		<module>modules/identity</module>
+		<module>modules/member</module>
 		<module>apps/api</module>
 	</modules>
 
@@ -34,6 +35,7 @@
 		<java.version>25</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+		<gymflow.spring-boot-plugin.skip>true</gymflow.spring-boot-plugin.skip>
 		<springdoc-openapi.version>2.8.6</springdoc-openapi.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
@@ -74,6 +76,11 @@
 			<dependency>
 				<groupId>in.gymflow</groupId>
 				<artifactId>gymflow-module-identity</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>in.gymflow</groupId>
+				<artifactId>gymflow-module-member</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>
@@ -193,6 +200,23 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<skip>${gymflow.spring-boot-plugin.skip}</skip>
+					<excludes>
+						<exclude>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+						</exclude>
+						<exclude>
+							<groupId>org.mapstruct</groupId>
+							<artifactId>mapstruct-processor</artifactId>
+						</exclude>
+					</excludes>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

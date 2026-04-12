@@ -108,7 +108,7 @@ If this fails, stop and fix the build before trying to run the app manually.
 From `backend/`:
 
 ```powershell
-./mvnw.cmd spring-boot:run -pl apps/api
+./mvnw.cmd -pl apps/api -am spring-boot:run
 ```
 
 Expected result:
@@ -116,6 +116,12 @@ Expected result:
 - Spring Boot starts successfully
 - Flyway migrations run automatically
 - backend listens on port `8080`
+
+Why this command matters:
+
+- `-pl apps/api` selects the API application module
+- `-am` also builds required local modules such as `libs/*` and `modules/*`
+- without `-am`, Maven tries to resolve those sibling artifacts from the local Maven cache and fails with `Could not find artifact in.gymflow:...:0.0.1-SNAPSHOT`
 
 Base URL:
 
@@ -141,6 +147,12 @@ Right now, the backend has a `GET /api/v1/gyms` endpoint, but no create endpoint
 
 So for manual validation, insert sample rows directly into PostgreSQL.
 
+Reusable seed file:
+
+```text
+infra/seed/backend-validation-seed.sql
+```
+
 Open a PostgreSQL shell:
 
 ```powershell
@@ -157,6 +169,12 @@ INSERT INTO gyms (id, organization_id, slug, name, city, timezone)
 VALUES
 ('22222222-2222-2222-2222-222222222221', '11111111-1111-1111-1111-111111111111', 'koramangala', 'FitLife Koramangala', 'Bengaluru', 'Asia/Kolkata'),
 ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 'indiranagar', 'FitLife Indiranagar', 'Bengaluru', 'Asia/Kolkata');
+```
+
+Or load the reusable seed file directly:
+
+```powershell
+Get-Content infra/seed/backend-validation-seed.sql | docker compose -f infra/compose/docker-compose.yml exec -T postgres psql -U gymflow -d gymflow
 ```
 
 Exit psql:
@@ -283,14 +301,22 @@ To stop infrastructure:
 docker compose -f infra/compose/docker-compose.yml down
 ```
 
-## 11. Repeatable Validation Checklist
+## 11. One-Command Validation Script
+
+The guide previously referenced `scripts/validate-backend.ps1`, but that script is not currently present in the repository.
+
+For now, use the manual validation steps in this document.
+
+If a validation script is added later, update this guide with the exact path and verified usage examples.
+
+## 12. Repeatable Validation Checklist
 
 Use this quick checklist every time:
 
 1. Start Docker infra
 2. Set `JAVA_HOME` to JDK 25
 3. Run `./mvnw.cmd verify` from `backend/`
-4. Run `./mvnw.cmd spring-boot:run -pl apps/api`
+4. Run `./mvnw.cmd -pl apps/api -am spring-boot:run`
 5. Check `/actuator/health`
 6. Check Swagger UI
 7. Seed sample data if needed
@@ -298,7 +324,7 @@ Use this quick checklist every time:
 9. Call `GET /api/v1/gyms` with `X-Organization-Id`
 10. Stop app and infra cleanly
 
-## 12. Recommended Future Updates To This Guide
+## 13. Recommended Future Updates To This Guide
 
 Update this file whenever any of the following changes:
 

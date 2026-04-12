@@ -21,6 +21,7 @@
         <module name="gymflow-security" />
         <module name="gymflow-module-identity" />
         <module name="gymflow-common" />
+        <module name="gymflow-module-member" />
         <module name="api" />
         <module name="gymflow-events" />
       </profile>
@@ -34,6 +35,7 @@
       <module name="gymflow-events" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-module-gym" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-module-identity" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
+      <module name="gymflow-module-member" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-security" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-tenancy" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />
       <module name="gymflow-testing" options="-parameters -Amapstruct.defaultComponentModel=spring -Amapstruct.unmappedTargetPolicy=WARN" />

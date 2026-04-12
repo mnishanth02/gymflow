@@ -1,0 +1,22 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "windows": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\hooks\\implementation-tracker-hook.ps1",
+        "linux": "pwsh -NoLogo -NoProfile -File ./scripts/hooks/implementation-tracker-hook.ps1",
+        "osx": "pwsh -NoLogo -NoProfile -File ./scripts/hooks/implementation-tracker-hook.ps1",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "windows": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\hooks\\implementation-tracker-hook.ps1",
+        "linux": "pwsh -NoLogo -NoProfile -File ./scripts/hooks/implementation-tracker-hook.ps1",
+        "osx": "pwsh -NoLogo -NoProfile -File ./scripts/hooks/implementation-tracker-hook.ps1",
+        "timeout": 10
+      }
+    ]
+  }
+}

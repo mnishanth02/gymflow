@@ -20,3 +20,159 @@ paths:
                 type: array
                 items:
                   type: string
+  /api/v1/members:
+    get:
+      operationId: listMembers
+      summary: List members
+      tags:
+        - Member
+      parameters:
+        - in: header
+          name: X-Organization-Id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Organization tenant scope for the member request
+        - in: query
+          name: q
+          required: false
+          schema:
+            type: string
+          description: Search across member code, name, email, and phone number
+      responses:
+        '200':
+          description: Member list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberSummary'
+        '400':
+          description: Missing or invalid organization tenant scope
+    post:
+      operationId: createMember
+      summary: Create member
+      tags:
+        - Member
+      parameters:
+        - in: header
+          name: X-Organization-Id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Organization tenant scope for the member request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMemberRequest'
+      responses:
+        '201':
+          description: Member created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+        '400':
+          description: Missing or invalid organization tenant scope
+        '409':
+          description: Duplicate member email, phone number, or generated identifier
+  /api/v1/members/{memberId}:
+    get:
+      operationId: getMemberProfile
+      summary: Get member profile
+      tags:
+        - Member
+      parameters:
+        - in: header
+          name: X-Organization-Id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Organization tenant scope for the member request
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Member profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+        '400':
+          description: Missing or invalid organization tenant scope
+        '404':
+          description: Member not found
+components:
+  schemas:
+    CreateMemberRequest:
+      type: object
+      required:
+        - fullName
+        - phoneNumber
+      properties:
+        fullName:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        phoneNumber:
+          type: string
+          maxLength: 30
+    MemberSummary:
+      type: object
+      required:
+        - id
+        - memberCode
+        - fullName
+        - phoneNumber
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberCode:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        phoneNumber:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, PAUSED, EXPIRED, SUSPENDED, CANCELLED]
+        createdAt:
+          type: string
+          format: date-time
+    MemberProfile:
+      allOf:
+        - $ref: '#/components/schemas/MemberSummary'
+        - type: object
+          required:
+            - organizationId
+            - checkInIdentity
+            - updatedAt
+          properties:
+            organizationId:
+              type: string
+              format: uuid
+            checkInIdentity:
+              type: string
+            updatedAt:
+              type: string
+              format: date-time

@@ -42,6 +42,10 @@
 			<artifactId>gymflow-module-identity</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>in.gymflow</groupId>
+			<artifactId>gymflow-module-member</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
@@ -124,6 +128,9 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<skip>false</skip>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
