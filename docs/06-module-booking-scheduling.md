@@ -2,153 +2,94 @@
 
 ## MODULE 3: BOOKING & SCHEDULING
 
-**Purpose:** Enable members and authorized staff roles to book personal training sessions, group classes, and facility resources. Manage trainer availability and enforce cancellation policies.
+**Purpose:** Enable members and authorized staff to schedule sessions, manage trainer availability, and operate clear attendance and cancellation workflows.
+
+## Planning Guardrail
+
+This document is limited to booking scope, workflow expectations, and business rules.
+
+It does not define entity structure, concurrency implementation, notification wiring, or integration mechanics.
 
 ### M3.1 PT Session Booking (P0)
 
-**What We're Building:**
-- Booking interface for members (PWA) and staff (admin dashboard)
-- Trainer availability calendar view (next 14 days)
-- Slot selection and confirmation
-- Prevent double-booking (trainer + time validation, pessimistic locking)
-- Requires 2 hours advance notice (configurable)
-- Confirmation via SMS + Email + WhatsApp to both parties (within 30 seconds)
-- Email includes calendar invite (.ics attachment)
-- WhatsApp includes quick-reply buttons (Confirm / Cancel)
-- Booking reference number generated (format: `BK-{GYM_CODE}-{YYYYMMDD}-{NNNNN}`)
-
-**Data Model:**
-```java
-@Entity
-@Table(name = "bookings")
-public class Booking {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
-
-    @Column(nullable = false)
-    private UUID gymId;
-
-    @Version
-    private Long version; // Optimistic locking for concurrent booking updates
-
-    private UUID memberId;
-    private UUID trainerId;
-    private LocalDate bookingDate;
-    private LocalTime startTime;
-    private LocalTime endTime;
-    private Integer durationMinutes;
-
-    @Enumerated(EnumType.STRING)
-    private BookingStatus status; // PENDING, CONFIRMED, COMPLETED, CANCELLED, NO_SHOW
-
-    private BigDecimal sessionPrice;
-
-    @Enumerated(EnumType.STRING)
-    private PaymentStatus paymentStatus; // PENDING, AUTHORIZED, SUCCEEDED, FAILED, CANCELED, PARTIALLY_REFUNDED, REFUNDED
-
-    private UUID paymentId;
-    private String bookingReference;
-    private String cancellationReason;
-    private UUID cancelledBy;
-    private Instant cancelledAt;
-
-    // Member confirmation of session completion
-    private Boolean memberConfirmed;
-    private Instant memberConfirmedAt;
-
-    private Instant createdAt;
-    private Instant updatedAt;
-}
-```
-
-- `paymentStatus` reuses the shared OpenAPI payment enum from Module 4 so booking, billing, notifications, and POS flows stay aligned.
-
----
+**What We Are Planning:**
+- Booking creation for member and staff-initiated flows
+- Availability-driven slot selection and confirmation
+- Double-booking prevention as a mandatory business outcome
+- Booking references and operator traceability
+- Timely confirmation to both parties
 
 ### M3.2 Trainer Availability (P0)
 
-- Weekly recurring schedule setup (Mon–Sun with time slots per day)
-- One-off availability exceptions (type: AVAILABLE or UNAVAILABLE)
-- Blocked times for personal appointments
-- Minimum slot duration: 30 minutes (configurable)
-- Changes apply to future bookings only
-- Leave dates visible on scheduling calendar
-- Trainer can manage own availability via mobile/PWA using the same user account with trainer permissions
-
----
+- Recurring and exception-based availability control
+- Leave and blocked-time visibility
+- Trainer self-management where allowed by role policy
 
 ### M3.3 Booking Confirmation (P0)
 
-- SMS + Email + WhatsApp confirmation within 30 seconds of booking
-- Email includes .ics calendar invite attachment
-- WhatsApp rich message with booking details + action buttons
-- Booking reference number
-- Content: full session details, cancellation policy, gym address/contact
-- Retry failed notifications up to 3 times (exponential backoff)
-
----
+- Immediate confirmation after successful booking
+- Clear session details for both trainer and member
+- Booking communication as an operational expectation, not a manual task
 
 ### M3.4 Booking Cancellation (P1)
 
-**Cancellation Policy (configurable per gym):**
-- \> 24 hours: No penalty, full refund/credit
-- 12–24 hours: 50% penalty
-- < 12 hours: 100% penalty (no refund)
-- No-show: 100% penalty + flag on record
-
-- Penalty amount shown before confirmation
-- Cancellation reason required
-- Both parties notified via all channels
-- Freed slot becomes available immediately
-- Refund processed per refund workflow (M4.10); successful refunds move the linked payment to `PARTIALLY_REFUNDED` or `REFUNDED`
-
----
+**What We Are Planning:**
+- Configurable cancellation policy by gym
+- Penalty visibility before confirmation
+- Release of capacity when cancellations occur
+- Alignment with refund and notification workflows
 
 ### M3.5 Booking Reschedule (P1)
 
-- New slot selection from available alternatives
-- Both parties notified of the new time
-- Original slot freed up
-- Same cancellation policy applies if within penalty window
-- Maximum 2 reschedules per booking (configurable)
-
----
+- Rescheduling through available alternative slots
+- Controlled reschedule limits
+- Consistent communication to affected parties
 
 ### M3.6 No-Show Handling (P1)
 
-- Mark as no-show by staff (manual, within 1 hour after scheduled start)
-- Can be marked up to 1 hour after scheduled start
-- Member no-show: Full penalty applied, member notified
-- Trainer no-show: Full refund initiated for the member, trainer flagged, manager alerted
-- Track no-show history per member and trainer
-- Auto-flag members/trainers with 3+ no-shows in 30 days
-
----
+- Member and trainer no-show outcomes
+- Escalation or flagging rules for repeated no-shows
+- Clear link to refund and performance workflows when needed
 
 ### M3.7 Member Session Confirmation (P1)
 
-**Lightweight anti-fraud measure (replaces AI verification):**
-- Phase 1 does **not** require QR or offline check-in for PT sessions; completion is confirmed through this lightweight post-session flow.
-- After a booked session's end time, member receives push notification + WhatsApp: "Did your session with {trainer_name} happen?"
-- Member taps: ✅ Yes / ❌ No / ⏭️ Skip
-- **Yes** → Session marked COMPLETED, commission processed
-- **No** → Session flagged for manager review, and any trainer payout remains on hold pending review
-- **Skip / No response in 24 hours** → Auto-mark as COMPLETED (configurable: auto-complete or auto-flag)
-- Manager can override either direction with reason
-- Append-only audit trail of all confirmations and overrides
+**What We Are Planning:**
+- Lightweight post-session confirmation as a trust and dispute-reduction mechanism
+- A manager review path for disputed or unclear outcomes
+- Clear connection between confirmed completion and payout/reporting effects
+
+### M3.8-M3.14 Enhanced Booking Features (Phase 2)
+
+- **M3.8 Group Class Scheduling** - Group sessions with capacity planning
+- **M3.9 Class Booking** - Member booking into group activities
+- **M3.10 Waitlist Management** - Fill released capacity efficiently
+- **M3.11 Recurring Bookings** - Repeated session planning for stable routines
+- **M3.12 Facility / Room Scheduling** - Shared-resource reservation support
+- **M3.13 Events & Workshops** - Event-style booking and registration flows
+- **M3.14 Calendar Sync** - External calendar coordination for convenience
+
+## Cross-Module Dependencies
+
+- Trainer and staff module for availability and assignment context
+- Billing and payments for session charges, penalties, and refunds
+- Notifications for confirmations, reminders, changes, and follow-ups
+- Operations and analytics for utilization and performance reporting
+
+## Phase Intent
+
+| Phase | Booking Module Outcome |
+|-------|-------------------------|
+| **Phase 1a** | Reliable PT session booking and availability management |
+| **Phase 1b** | Cancellation, reschedule, no-show, and confirmation polish |
+| **Phase 2** | Group scheduling, waitlists, recurring flows, and broader calendar use cases |
+
+## Open Decisions Deferred To Implementation
+
+- Exact booking consistency and conflict-control mechanism
+- Reminder delivery mechanics
+- Calendar artifact generation and sync design
+- Detailed session-completion confirmation flow implementation
 
 ---
 
-### M3.8–M3.14 Enhanced Booking Features (Phase 2)
-
-- **M3.8 Group Class Scheduling** (P0) — Create recurring group fitness classes (Yoga, HIIT, Zumba) with capacity limits, instructor assignment, room assignment
-- **M3.9 Class Booking** (P0) — Members book spots in group classes via PWA, real-time spot counter
-- **M3.10 Waitlist Management** (P1) — Auto-notify via WhatsApp/push when spot opens up, configurable waitlist size
-- **M3.11 Recurring Bookings** (P1) — Book same trainer/time weekly, auto-create future bookings
-- **M3.12 Facility / Room Scheduling** (P1) — Reserve rooms, equipment, courts. Visual studio layout (Phase 3)
-- **M3.13 Events & Workshops** (P1) — One-time events with registration, capacity, pricing
-- **M3.14 Google / Outlook Calendar Sync** (P1) — Bidirectional sync of bookings to personal calendar via CalDAV/Google Calendar API
-
----
-
-See also: [Trainer & Staff](05-module-trainer-staff.md) for availability, [Notifications](08-module-notifications-engagement.md) for booking confirmations
+See also: [Trainer & Staff](05-module-trainer-staff.md) for availability, [Notifications](08-module-notifications-engagement.md) for booking communications

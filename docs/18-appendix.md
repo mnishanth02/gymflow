@@ -120,6 +120,8 @@
 | 25 | Member deletion retains only minimum audit/compliance/financial details | Reduces privacy risk while preserving legally required records for disputes, taxes, and audits |
 | 26 | OpenAPI-first from Phase 1 | Internal APIs, frontend contracts, and future partner APIs all evolve from one versioned specification; public API access is commercialized in Phase 3 |
 | 27 | Payment statuses follow modern payment-app conventions | Use one shared enum with pending, authorized, succeeded, failed, canceled, partially_refunded, and refunded; track disputes separately so Phase 1 flows stay aligned across booking, billing, and POS |
+| 28 | Java 25 is the backend runtime baseline | Keeps backend development aligned with the current platform baseline and modern JVM capabilities |
+| 29 | Spring Boot 4.0.x is the backend framework baseline | Standardizes the product on the current Spring Boot generation, including API versioning, HTTP service client support, and the latest production-ready platform capabilities |
 
 ---
 
@@ -176,10 +178,11 @@ This project is intentionally built as a practical platform-learning exercise. T
 | 3.2 | **Cloud-Agnostic Architecture Pivot.** Replaced all Azure-native managed services with enterprise-standard open-source tooling for Solution Architect learning. Changes: (1) Azure Container Apps → Kubernetes (AKS), (2) Azure Service Bus → Apache Kafka (KRaft + Strimzi), (3) Azure SignalR → Spring WebSocket (STOMP) + Redis pub/sub, (4) Azure Blob Storage → MinIO (S3-compatible), (5) Azure API Management + Front Door → Nginx Ingress + cert-manager + Cloudflare WAF/CDN, (6) Azure Key Vault → HashiCorp Vault (auto-unseal via Azure KV), (7) Azure Monitor + App Insights → Prometheus + Grafana + Loki + Tempo + OpenTelemetry, (8) Bicep → Terraform, (9) Azure Container Registry → GitHub Container Registry. **New sections:** SA Learning Path with certification timeline, K8s namespace strategy, Docker Compose local dev stack, PostgreSQL outbox pattern for Kafka publishing, Vault auto-unseal strategy, Cloudflare WAF integration. **Philosophy:** Cloud-agnostic = portable protocols (JDBC, S3 API, Redis protocol, STOMP) + standard tooling. Azure provides AKS hosting, not application platform. | Apr 2026 — Architecture pivot for SA learning: cloud-agnostic enterprise patterns over Azure-native managed services |
 | 3.3 | **Direction alignment update.** Clarified product positioning around single-gym, multi-location, and franchise operators in India; made OpenAPI-first explicit from Phase 1; moved SSO/SAML and public API access to Phase 3 positioning; corrected Phase 1a sprint breakdown to 12 sprints; made audit logs append-only; clarified member deletion retention; removed Phase 1 offline check-in assumption; aligned package and integration positioning with phased delivery. | Apr 2026 — Consistency pass across roadmap, pricing, integrations, risks, and appendix |
 | 3.4 | **Docker-First Delivery Pivot.** Replaced Kubernetes-first delivery planning with Docker Engine + Docker Compose across local, CI, dev, staging, and production for Phases 1–4. Changes: (1) AKS/Nginx Ingress/cert-manager assumptions removed from delivery docs, (2) GitHub Actions updated to build/test/deploy with Docker Compose, (3) Security architecture rewritten around Docker network segmentation + host firewalling, (4) Roadmap updated to defer Kubernetes until after all planned phases, (5) Platform learning path updated to focus on Docker-first release engineering before any future Kubernetes migration. | Apr 2026 — Delivery simplification for faster execution and lower solo-developer operational overhead |
+| 3.5 | **Planning-first documentation cleanup.** Removed implementation logic from the main planning docs, replaced code/entity/schema sections with module and phase plans, refreshed the platform baseline to Java 25 and Spring Boot 4.0.x, and aligned the product documentation set so `docs/` remains plan-focused while `docs/impl-plan/` continues as the separate engineering execution reference. | Apr 2026 — Documentation governance and current-platform alignment pass |
 
 ---
 
-**Document Version:** 3.4 (Docker-First Delivery Pivot)
-**Previous Version:** 3.3 (Direction Alignment)
+**Document Version:** 3.5 (Planning-First Cleanup + Platform Baseline Refresh)
+**Previous Version:** 3.4 (Docker-First Delivery Pivot)
 
 See also: [Executive Summary](01-executive-summary.md), [Phased Roadmap](12-phased-roadmap.md)

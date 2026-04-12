@@ -2,96 +2,105 @@
 
 # PART 3: USER ROLES & PERMISSIONS (RBAC)
 
+## Planning Guardrail
+
+This document defines the access model, role scope, and authorization intent for GymFlow.
+
+It does not define entity classes, database tables, claim mapping code, or framework-level enforcement details.
+
+## Core Role Model
+
 | Role | Scope | Permissions |
 |------|-------|-------------|
 | **Super Admin** | Platform-wide | Full system control, compliance, audit, all gyms, platform settings |
 | **Gym Owner** | Controlled organization / locations | Settings, billing, reports, staff management across single-site, chain, or franchisee-operated locations |
-| **Manager** | Assigned location(s) | Member/trainer management, booking, reports, check-in overrides |
-| **Trainer** | Own data only | View schedule, earnings, session bookings, ratings, member interactions |
-| **Staff** | Assigned location(s) | Check-in members, record cash payments, manual overrides, front desk ops |
-| **Member** | Own data (via PWA) | View profile, bookings, invoices, check-in history, points/badges, book sessions |
+| **Manager** | Assigned location(s) | Member and trainer operations, booking oversight, reports, controlled overrides |
+| **Trainer** | Own work scope | Schedule, earnings, assigned bookings, ratings, approved member interactions |
+| **Staff** | Assigned location(s) | Front desk operations, check-in, basic payment recording, guided operational actions |
+| **Member** | Self scope | Profile, bookings, invoices, membership details, self-service features |
 
-**Permission Matrix:**
+## Permission Matrix
 
 | Resource | Super Admin | Gym Owner | Manager | Trainer | Staff | Member |
 |----------|:-----------:|:---------:|:-------:|:-------:|:-----:|:------:|
 | Gym Settings | CRUD | CRUD (controlled scope) | R | — | — | — |
-| Members | CRUD (all) | CRUD (controlled scope) | CRUD | R (assigned) | R + Check-in | R (self) |
-| Trainers | CRUD (all) | CRUD (controlled scope) | CRUD | R (self) | R | R (public profile) |
+| Members | CRUD (all) | CRUD (controlled scope) | CRUD | R (assigned) | R + operational actions | R (self) |
+| Trainers | CRUD (all) | CRUD (controlled scope) | CRUD | R (self) | R | R (public profile only) |
 | Bookings | CRUD (all) | CRUD (controlled scope) | CRUD | RU (own) | R | CRU (own) |
-| Payments | CRUD (all) | CRUD (controlled scope) | CR | R (own earnings) | C (cash entry) | R (own) |
+| Payments | CRUD (all) | CRUD (controlled scope) | CR | R (earnings context only) | C (guided cash entry) | R (own) |
 | Reports | All | Controlled scope | Assigned locations | Own stats | — | — |
 | Audit Logs | R + Export | R (controlled scope) | R (assigned locations) | — | — | — |
 | Leads (Phase 2) | CRUD (all) | CRUD (controlled scope) | CRUD | — | CR | — |
 | POS (Phase 2) | CRUD (all) | CRUD (controlled scope) | CRUD | — | CRU | — |
 
-A single `UserAccount` can hold multiple roles from this matrix at the same time; effective permissions are the union of active scoped assignments. No application role can edit or delete audit log entries.
+## Identity Planning Principles
 
-### Identity Model — UserAccount Entity
+- One human should map to one authenticated account.
+- The same account may hold multiple active roles if business rules allow it.
+- Effective permissions are the union of active scoped assignments.
+- Authorization scope is explicit and auditable.
+- No application role can edit or delete audit log history.
 
-All authenticated users (Members, Trainers, Staff, Owners, Super Admins) are represented by a single `UserAccount` entity that maps to WorkOS external identities. The same account can hold multiple roles across different scopes. Role-specific profiles (Member, Trainer) are linked once per person.
+## Scope Model
 
-**Data Model:**
-```java
-@Entity
-@Table(name = "user_accounts")
-public class UserAccount {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+- `organization` is the business boundary.
+- `gym` or `location` is the operational boundary.
+- Franchise reporting relationships are explicit and limited.
+- Active location context changes the user's working view, not their underlying authorization rights.
 
-    @Column(unique = true, nullable = false)
-    private String workosUserId; // WorkOS external identity ID
+## Authorization Rules By Design
 
-    private String email;
-    private String name;
-    private String phone;
+### Super Admin
 
-    private UUID defaultOrganizationId;
-    private UUID defaultGymId; // active location default for UI
+- Reserved for platform governance, platform support, compliance, and controlled tenant-wide operations.
+- Should not be used as a shortcut for normal gym workflows.
 
-    private UUID memberProfileId;  // populated if the user is also a member
-    private UUID trainerProfileId; // populated if the user is also a trainer
+### Gym Owner
 
-    private boolean active;
-    private Instant lastLoginAt;
-    private Instant createdAt;
-    private Instant updatedAt;
-}
+- Operates within the organizations and locations they control.
+- May review cross-location activity within approved scope.
 
-@Entity
-@Table(name = "user_scope_assignments")
-public class UserScopeAssignment {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+### Manager
 
-    @Column(nullable = false)
-    private UUID userAccountId;
+- Handles day-to-day operational workflows at assigned locations.
+- Can perform controlled overrides where the product explicitly allows them.
 
-    @Column(nullable = false)
-    private UUID organizationId;
+### Trainer
 
-    private UUID gymId; // null = organization-wide assignment
-    private UUID franchiseGroupId; // populated only for approved franchise roll-ups
+- Access is intentionally narrower than manager access.
+- Trainer views should focus on bookings, schedule, earnings, and approved member interactions.
 
-    @Enumerated(EnumType.STRING)
-    private UserRole role; // SUPER_ADMIN, GYM_OWNER, MANAGER, TRAINER, STAFF, MEMBER
+### Staff
 
-    private boolean active;
-}
-```
+- Staff permissions should stay task-focused and operational.
+- Sensitive actions should be bounded by approval, audit, or both.
 
-**Key Design Decisions:**
-- All RBAC checks resolve effective permissions from active `UserScopeAssignment` rows, not duplicate accounts
-- One human = one `UserAccount`; multiple roles/scopes live in assignments
-- Audit logs reference `UserAccount.id` as the actor and remain append-only / read-only in the application
-- WorkOS webhook `user.created` auto-provisions a `UserAccount` record; the app remains the source of truth for roles and tenancy scope
+### Member
 
-### Tenancy Hierarchy
+- Member access is self-service only.
+- Member-facing functionality should never expose operator-only controls.
 
-- `organization_id` = business entity. This supports single-site gyms, multi-location owners, franchisors, and franchisees.
-- `gym_id` = physical location/site used for day-to-day operations.
-- `franchise_group_id` = optional reporting relationship used for permitted franchisor ↔ franchisee roll-ups.
-- Active location context changes the user's working view, not their underlying authorization scope.
+## Planning Constraints
+
+- Role sprawl should be avoided in Phase 1.
+- Custom roles are a later-phase capability.
+- Cross-location visibility must always stay within an approved business relationship.
+- Shared-account behavior must remain understandable to operators and auditable by the platform.
+
+## Phase Direction
+
+| Phase | Access Focus |
+|-------|--------------|
+| **Phase 1** | Fixed core roles, scoped assignments, clear operator/member separation |
+| **Phase 2** | Wider operational flows such as CRM and POS under the same scope model |
+| **Phase 3** | More advanced RBAC, enterprise auth, and broader governance capabilities |
+
+## Open Decisions Deferred To Implementation
+
+- Exact token claim mapping and identity synchronization approach
+- Internal authorization model structure and persistence design
+- Enforcement mechanics at API, service, and data access layers
+- Admin tooling for assignment review and audit support
 
 ---
 

@@ -6,8 +6,8 @@
 |-----------|-------|
 | **Product Name** | GymFlow |
 | **Subtitle** | Gym Operations Platform for Single-Gym, Multi-Location, and Franchise Operators |
-| **Version** | 3.4 (Docker-First Delivery Pivot) |
-| **Status** | Final — Docker-First Delivery Confirmed |
+| **Version** | 3.5 (Planning-First Cleanup + Platform Baseline Refresh) |
+| **Status** | Active — Planning Docs Aligned To Current Platform Baseline |
 | **Author** | Product Team |
 | **Date** | April 2026 |
 | **Team Size** | Solo Developer (Phase 1), scaling in later phases |
@@ -27,8 +27,8 @@
 | File | Description |
 |------|-------------|
 | [01-executive-summary.md](01-executive-summary.md) | What is GymFlow, Core Differentiators, Problem Statement, Target Market, Success Metrics |
-| [02-architecture-tech-stack.md](02-architecture-tech-stack.md) | Architecture Overview, Tech Stack Tables, API Design, Async Communication, Architecture Diagram, Multi-Tenant RLS |
-| [03-roles-permissions.md](03-roles-permissions.md) | User Roles & Permissions (RBAC), Permission Matrix, Identity Model |
+| [02-architecture-tech-stack.md](02-architecture-tech-stack.md) | Target architecture, platform baseline, Java 25 / Spring Boot 4.0.x direction, API and operations planning guardrails |
+| [03-roles-permissions.md](03-roles-permissions.md) | User roles, permission matrix, scope model, and authorization planning principles |
 
 ### Modules & Features (PART 4)
 
@@ -50,7 +50,7 @@
 | [12-phased-roadmap.md](12-phased-roadmap.md) | Phase 1a (Core Ops MVP), Phase 1b (Revenue Polish), Phase 2 (Engagement), Phase 3 (Enterprise APIs/SSO/Native), Phase 4 (Marketplace) |
 | [13-integrations.md](13-integrations.md) | Integration matrix — OpenAPI-first contracts, Auth, Payments, Messaging, Storage, Monitoring, and phased partner integrations |
 | [14-business-model.md](14-business-model.md) | Pricing tiers by operator type (single gym → multi-location → franchise), revenue model, go-to-market, customer support |
-| [15-security-compliance.md](15-security-compliance.md) | Data Privacy, DPDPA/GDPR, Tax Rules Engine, Security Architecture, Consent Ledger, Incident Response |
-| [16-testing-devops.md](16-testing-devops.md) | Testing Strategy, Environment Strategy, CI/CD Pipeline, OpenAPI contract checks, data lifecycle controls, backup, monitoring, Pre-Sprint Checklist |
+| [15-security-compliance.md](15-security-compliance.md) | Security posture, privacy direction, retention rules, compliance baseline, and incident-response expectations |
+| [16-testing-devops.md](16-testing-devops.md) | Testing strategy, environment expectations, delivery principles, backup/recovery direction, and operational-readiness planning |
 | [17-risk-competitive-analysis.md](17-risk-competitive-analysis.md) | Technical/Market/Operational Risks, updated rollout assumptions, Competitive Analysis vs 15+ competitors |
 | [18-appendix.md](18-appendix.md) | Feature Summary, Key User Stories (US1-US10), clarified decisions log, Platform & Delivery Learning Path, Change Log |

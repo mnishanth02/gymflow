@@ -4,285 +4,122 @@
 
 # PART 9: SECURITY & COMPLIANCE
 
-## Data Privacy
+## Planning Guardrail
 
-- **Encryption at Rest:** AES-256 (PostgreSQL TDE + MinIO server-side encryption + Vault transit engine for application-level encryption)
-- **Encryption in Transit:** TLS 1.3
-- **Sensitive Fields:** Bank details, PAN encrypted at application level (AES-256 via HashiCorp Vault Transit secrets engine)
-- **No Biometric Data:** GymFlow does NOT collect, store, or process any biometric data (face, fingerprint, iris). GymFlow does NOT use Aadhaar biometrics.
-- **DPDPA 2023 Compliance (India):**
-  - Explicit consent capture during member registration
-  - Purpose limitation (data used only for stated gym management purposes)
-  - Data localization (production Docker hosts and managed data stores deployed in Azure India regions: Central India, South India)
-  - Right to erasure / minimization (member data deletion request completed within 30 days while preserving only legally required records)
-  - Right to data portability (export member data in standard format)
-  - Data Processing Agreement (DPA) for each gym
-  - Grievance officer designation
-- **GDPR Compliance:** For international members — consent, portability, erasure, DPO
-- **Data Retention:**
-  - Audit logs: 1 year minimum, append-only during retention
-  - Financial records: 8 years (Indian statutory requirement)
-  - Member data: Until deletion requested + 30-day grace period, then minimized to the minimum retained record defined below
-  - Notification logs: 90 days
+This document defines GymFlow's security posture, privacy obligations, compliance commitments, and operational guardrails.
 
-## Access Control
+It does not define entity classes, network diagrams, encryption implementation, tax-engine persistence, or incident tooling configuration.
 
-- **Authentication:** JWT via WorkOS (OAuth2/OIDC tokens)
-- **Authorization:** RBAC (6 roles) enforced at API layer via Spring Security, with one `UserAccount` able to hold multiple scoped role assignments
-- **Session Management:** 1-hour token expiry, refresh token rotation
-- **Multi-tenant Isolation:** PostgreSQL Row-Level Security using organization/location scope (`organization_id`, `gym_id`, optional franchise roll-up scope)
-- **Audit Logging:** Every mutation logged with user_id, timestamp, IP, before/after in an append-only event store. No application role can edit or delete individual entries
+## Data Privacy Direction
 
-## Compliance
+- Encryption at rest and in transit are mandatory platform requirements.
+- Sensitive financial and identity-related fields require stronger protection than routine operational data.
+- GymFlow does not collect or process biometric identity data.
+- Member data handling must support consent, minimization, portability, and controlled erasure workflows.
 
-| Requirement | Status | Details |
-|-------------|--------|---------|
-| **DPDPA 2023** | ✅ Planned | Consent, localization, erasure/minimization, portability |
-| **PCI DSS** | ✅ Via Razorpay/Stripe | No card data stored locally |
-| **RBI e-mandate** | ✅ Planned | Pre-debit notification, explicit recurring consent |
-| **GST Compliance** | ✅ Phase 1 | GSTR-1 invoicing, TDS/TCS withholding, credit notes |
-| **DLT Registration** | ✅ Phase 1 | Mandatory for Indian SMS (MSG91 handles) |
-| **SOC 2 Type II** | 📋 Phase 1 evidence, Phase 2 audit | Evidence collection (access logs, change management, encryption) starts Phase 1. Formal assessment Phase 2 |
-| **Minor Consent** | ✅ Phase 1 | Under-18 members require guardian consent and signature |
-| **Aadhaar** | ❌ Not used | Explicitly stated: no Aadhaar integration |
+## Compliance Baseline
 
-## Tax Rules Configuration Engine
+| Requirement | Status | Planning Direction |
+|-------------|--------|--------------------|
+| **DPDPA 2023** | Planned | Consent, minimization, portability, controlled erasure, operator accountability |
+| **PCI DSS** | Via payment providers | Avoid storing card data locally |
+| **RBI e-mandate** | Planned | Explicit consent and pre-debit communication for recurring payments |
+| **GST Compliance** | Phase 1 | Tax-aware invoicing and finance reporting |
+| **DLT Registration** | Phase 1 | Required for Indian SMS operations |
+| **SOC 2 Readiness** | Evidence starts early | Build security and audit discipline from Phase 1 even before formal audit |
+| **Minor Consent** | Phase 1 | Guardian consent where legally required |
+| **Aadhaar / Biometrics** | Not used | Explicit exclusion from product scope |
 
-Indian tax compliance (GST, TDS, TCS) involves thresholds that change with government policy. These MUST NOT be hardcoded.
+## Access Control Principles
 
-### Tax Rules Data Model
+- Authentication must be standards-based and externally federated where appropriate.
+- Authorization must be role-based, scope-aware, and auditable.
+- Multi-tenant isolation is a non-negotiable platform requirement.
+- Audit logging must be append-only from the application's point of view.
 
-```java
-@Entity
-@Table(name = "tax_rules")
-public class TaxRule {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+## Data Retention And Erasure Policy
 
-    @Enumerated(EnumType.STRING)
-    private TaxType taxType; // GST, TDS, TCS, CGST, SGST, IGST
+GymFlow must balance privacy obligations with statutory retention duties.
 
-    private String description;
-    private BigDecimal rate;              // e.g., 18.00 for GST, 10.00 for TDS
-    private BigDecimal thresholdAmount;   // e.g., 3000000 for TDS (₹30L annual)
-    private String applicableCondition;   // e.g., "trainer_annual_turnover > threshold"
-    private String hsnSacCode;            // e.g., "999723" for gym services
-    private LocalDate effectiveFrom;
-    private LocalDate effectiveTo;        // null = currently active
-    private String jurisdiction;          // "IN" for India, state codes for SGST
-    private boolean active;
-    private Instant createdAt;
-}
-```
+### Planning Rules
 
-### GST Place-of-Supply Logic
+- Financial and tax records are retained for statutory obligations.
+- Audit history remains immutable during its retention period.
+- Member erasure is implemented as a controlled minimization workflow, not a routine hard delete.
+- Only the minimum legally required references should remain after a completed erasure workflow.
 
-| Scenario | Gym Location | Member Location | GST Type |
-|----------|-------------|-----------------|----------|
-| In-person session | Maharashtra | Maharashtra | CGST + SGST (intra-state) |
-| In-person session | Maharashtra | Karnataka | IGST (inter-state) |
-| Online/virtual session | Maharashtra | Karnataka | IGST (location of recipient) |
-| B2B with GSTIN | Maharashtra | Karnataka | IGST (reverse charge may apply) |
+### Data Classes
 
-**Implementation:** Determine place of supply based on gym's registered state vs. member's billing state. For virtual sessions (Phase 3), use member's state as place of supply per GST Act Section 12.
+| Data Category | Direction |
+|--------------|-----------|
+| **Member operational profile** | Retain only as long as operationally required, then minimize on approved erasure |
+| **Financial and tax records** | Retain for legal and compliance obligations |
+| **Audit logs** | Retain for governance and forensic review |
+| **Notification logs** | Retain only for a limited operational window |
+| **Consent history** | Retain as compliance evidence |
 
-### TDS/TCS Tracking
+## Consent Management Direction
 
-```java
-@Entity
-@Table(name = "trainer_tax_tracking")
-public class TrainerTaxTracking {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+- Consent must be explicit for marketing and optional communications.
+- Consent change history must be auditable.
+- Withdrawal should stop non-required processing promptly.
+- Operators need visibility into consent status without being able to rewrite history.
 
-    private UUID trainerId;
-    private UUID gymId;
-    private String financialYear;         // "2026-27"
-    private BigDecimal totalPayments;     // Running total for the FY
-    private BigDecimal tdsDeducted;       // Running total TDS deducted
-    private BigDecimal tcsCollected;      // Running total TCS collected
-    private boolean isGstRegistered;      // Trainer's GST registration status
-    private String trainerGstin;
-    private Instant lastUpdatedAt;
-}
-```
+## Tax And Regulatory Rules Direction
 
-**Rules:**
-- TDS (Section 194J): 10% on professional services if annual payment to trainer > ₹30,000 (not ₹30L — verify current threshold)
-- TCS (Section 206C): 1% if annual payment to single payee > ₹50L (verify current threshold)
-- Thresholds are checked per financial year (April–March), tracked dynamically
-- Rate changes picked up from `tax_rules` table without code deployment
+- Tax thresholds, rates, and jurisdictional rules must be configurable.
+- Regulatory rules must not be treated as hard-coded product constants.
+- Regional and future-market tax expansion belongs in later phases, but Phase 1 must already support rule-governed evolution.
 
-## Performance Targets
+## Security Architecture Principles
 
-| Operation | Target |
-|-----------|--------|
-| Page Load (SPA) | < 2 seconds |
-| API Response (95th percentile) | < 500ms |
-| Search Results (full-text) | < 200ms |
-| Check-in Decision | < 2 seconds |
-| Dashboard Real-time Update | < 2 seconds (WebSocket STOMP) |
-| Bulk Import (5000 rows) | < 60 seconds |
-| Invoice PDF Generation | < 3 seconds |
-| Database Query (95th) | < 100ms |
+- Public exposure should remain minimal and intentional.
+- Internal systems should not be directly internet-accessible unless there is a clear business need.
+- Secrets must be centrally managed.
+- Container, dependency, and image hygiene are part of the product's security baseline.
+- Observability and alerting are security enablers, not just operations features.
 
-## Security Architecture
+## Incident Response Direction
 
-### Network Topology
+GymFlow needs a lightweight but real incident response process from the beginning.
 
-All services run on Docker hosts with isolated Docker networks and host-level firewall rules enforcing separation. No internal service is directly internet-accessible. Only the Nginx reverse proxy receives external traffic (via Cloudflare).
+### Minimum Expectations
 
-```
-┌─────────────────────────────────────────────────────┐
-│                Docker Compose Host                   │
-│                                                      │
-│  ┌──────────────────┐  ┌──────────────────────────┐ │
-│  │   app network     │  │   data network            │ │
-│  │  (Spring Boot,    │──│  (Redis, Kafka,           │ │
-│  │   Frontend)       │  │   MinIO)                  │ │
-│  └──────────────────┘  └──────────────────────────┘ │
-│                                                      │
-│  ┌──────────────────┐  ┌──────────────────────────┐ │
-│  │ platform network  │  │ edge network              │ │
-│  │ (Vault,           │  │ (Nginx Reverse Proxy)     │ │
-│  │  Prometheus,      │  │ Only public listener)     │ │
-│  │  Grafana, Loki)   │  │                            │ │
-│  └──────────────────┘  └────────────┬─────────────┘ │
-└─────────────────────────────────────┼───────────────┘
-                                      │ Only public entry point
-                        ┌─────────────┴─────────────┐
-                        │ Cloudflare WAF + CDN       │
-                        │ (DDoS, TLS, Edge Caching)  │
-                        └───────────────────────────┘
-                                      │
-                        ┌─────────────▼─────────────┐
-                        │ Azure Managed PostgreSQL   │
-                        │ (Private networking /      │
-                        │  allowlisted host access)  │
-                        └───────────────────────────┘
-```
+- Detection path for suspicious technical or data events
+- Triage ownership and severity handling
+- Containment and credential-rotation readiness
+- Investigation and scope assessment
+- Timely internal and external notification where required
+- Post-incident review and preventive follow-up
 
-**Docker Network Segmentation & Host Firewall Rules:**
-- **edge network → app network:** Allowed (Nginx routes traffic to frontend and Spring Boot containers)
-- **app network → data/platform networks:** Allowed (application reaches Redis, Kafka, MinIO, Vault, Prometheus endpoints as needed)
-- **data/platform networks → public internet:** Denied by default unless explicitly required
-- **No published ports for internal services:** Redis, Kafka, MinIO admin endpoints, Vault, Prometheus, Loki, and Tempo stay private to Docker networks
-- **PostgreSQL:** Private networking or host-IP allowlisting only — no public internet access
-- **Vault:** Internal-only service, reachable from the app network with environment-scoped Vault policies
-- **Kafka:** Internal listeners only; producers/consumers run from application containers
-- **MinIO:** Internal admin/API exposure only; public access uses pre-signed URLs or controlled reverse-proxy paths
+## Audit And Sensitive Data Rules
 
-### Consent Ledger (DPDPA/GDPR Compliance)
+- Audit logs should record meaningful actions without exposing avoidable sensitive values.
+- Sensitive personal and financial details should be masked or excluded from routine operator-facing audit views.
+- Corrections should be represented through new events or linked records, not in-place mutation of history.
 
-```java
-@Entity
-@Table(name = "consent_records")
-public class ConsentRecord {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+## Performance And Security Expectations
 
-    @Column(nullable = false)
-    private UUID gymId;
+- Security controls should not make normal gym operations unusable.
+- Key member and operator actions still need fast response times.
+- Compliance-related workflows should be designed as part of the product experience, not as manual afterthoughts.
 
-    @Column(nullable = false)
-    private UUID userAccountId;
+## Phase Intent
 
-    @Enumerated(EnumType.STRING)
-    private ConsentPurpose purpose; // MEMBERSHIP_MANAGEMENT, MARKETING_EMAIL, MARKETING_SMS,
-                                    // MARKETING_WHATSAPP, PUSH_NOTIFICATIONS, DATA_SHARING,
-                                    // ANALYTICS, THIRD_PARTY_INTEGRATION
+| Phase | Security / Compliance Outcome |
+|-------|-------------------------------|
+| **Phase 1a** | Identity, tenancy, auditability, baseline privacy and India-first compliance support |
+| **Phase 1b** | Stronger evidence, reporting, and operational hardening |
+| **Phase 2-3** | Broader governance, enterprise controls, and formal audit maturity |
 
-    @Column(nullable = false)
-    private boolean granted;
+## Open Decisions Deferred To Implementation
 
-    private String noticeVersion;    // Version of privacy notice shown at consent time
-    private String ipAddress;
-    private String userAgent;
-    private UUID capturedByStaffId;  // If consent captured by staff on behalf of member
-
-    @Column(nullable = false)
-    private Instant grantedAt;
-
-    private Instant withdrawnAt;
-    private String withdrawalMethod; // SELF_SERVICE, STAFF_REQUEST, DSAR, AUTO_EXPIRY
-}
-```
-
-**Rules:**
-- Consent is never deleted — only withdrawn (new record with `granted = false`)
-- Every consent change is immutable (append-only log)
-- DSAR (Data Subject Access Request) must export full consent history
-- Marketing consent (SMS, Email, WhatsApp) must be explicitly opted-in (not pre-checked)
-- Withdrawal of consent stops processing within 48 hours
-
-### Data Erasure vs. Retention Strategy
-
-Indian law requires 8-year financial record retention, but DPDPA grants right to erasure. Resolution:
-
-| Data Category | Retention | On Erasure Request |
-|--------------|-----------|-------------------|
-| **Member master record** | Until erasure requested + 30-day workflow | **Minimize** — retain only `member_id`, `organization_id`, `gym_id`, deletion metadata, and required financial/compliance reference IDs |
-| **Financial records** (invoices, payments, tax) | 8 years (statutory) | **Retain** — keep document IDs, dates, amounts, tax fields, status; remove direct PII from rendered references where possible |
-| **Audit logs** | 1 year | **Retain** — append-only record; pseudonymize displayed member/user details if needed, but do not edit event history |
-| **Check-in history** | 1 year | **Delete or anonymize** unless tied to an open dispute or security investigation |
-| **Notification logs** | 90 days | **Delete** |
-| **Consent records** | Indefinite | **Retain** (legal basis: compliance) |
-
-**Minimum retained member data after deletion:**
-- Internal member UUID
-- `organization_id` and `gym_id`
-- Invoice/payment/tax reference IDs, dates, amounts, and statuses
-- Consent / waiver evidence IDs, versions, and timestamps
-- Deletion request / processed timestamps, reason code, and actor IDs
-
-**Implementation:** Erasure is a multi-step process:
-1. Verify identity of requester
-2. Freeze the account and stop non-required processing
-3. Minimize the member master record to the retained tombstone fields only
-4. Anonymize financial displays where possible while preserving statutory values
-5. Delete or anonymize non-retained operational data
-6. Log erasure event in append-only audit trail
-7. Confirm to requester within 30 days
-
-### Incident Response Plan
-
-| Step | Action | Owner | SLA |
-|------|--------|-------|-----|
-| 1. Detection | Prometheus/Grafana alert / user report / security scan | Automated + Dev | — |
-| 2. Triage | Assess severity (P0–P3), identify affected data/users | Dev / Founder | < 1 hour |
-| 3. Containment | Rotate compromised credentials, block attack vector, enable WAF rules | Dev | < 2 hours |
-| 4. Investigation | Root cause analysis, determine data exposure scope | Dev | < 24 hours |
-| 5. Notification | Notify affected users (DPDPA: 72 hours), notify DPA if required | Founder | < 72 hours |
-| 6. Remediation | Fix vulnerability, deploy patch, verify fix | Dev | < 48 hours |
-| 7. Post-mortem | Document timeline, root cause, and preventive measures | Dev / Founder | < 1 week |
-
-**Breach notification:** Under DPDPA 2023, significant data breaches must be reported to the Data Protection Board of India within 72 hours. Maintain pre-drafted notification templates.
-
-### Container Security Requirements
-
-- **Base images:** Use distroless or Alpine-based images, no full OS
-- **Non-root:** All containers run as non-root user
-- **Image scanning:** Trivy vulnerability scanning in CI pipeline on every push + GitHub Container Registry (ghcr.io) for storage
-- **SBOM:** Generate Software Bill of Materials for each release
-- **Dependency scanning:** OWASP dependency-check in CI pipeline (already planned)
-- **Egress control:** Host firewall rules and Docker network isolation — whitelist outbound destinations (Razorpay, SendGrid, MSG91, WorkOS, Cloudflare)
-- **Secrets:** Never bake secrets into images — fetch from HashiCorp Vault at application startup or mount environment-specific secrets generated outside source control
-
-### Audit Log PII Protection
-
-Audit log entries are immutable after write. Corrections are captured as new compensating events rather than in-place edits.
-
-**Fields EXCLUDED from audit log before/after payloads:**
-- Bank account details (`bankAccountEncrypted`)
-- PAN number (`panNumber`)
-- UPI ID (`upiId`)
-- Password hashes (if any)
-- Full phone numbers (log last 4 digits only)
-- Medical conditions (`medicalConditions`)
-- Emergency contact details
-
-**Implementation:** Use `@AuditExclude` custom annotation on sensitive entity fields. The audit interceptor checks for this annotation before serializing before/after values.
+- Exact encryption and key-management design
+- Consent ledger storage structure
+- Tax-rule persistence and execution model
+- Incident tooling and automated runbook details
+- Detailed network and host security implementation
 
 ---
 
-**See also:** [Architecture](02-architecture-tech-stack.md) for infrastructure security, [Billing](07-module-billing-payments.md) for GST invoicing
+**See also:** [Architecture](02-architecture-tech-stack.md) for platform direction, [Billing](07-module-billing-payments.md) for tax-aware finance flows

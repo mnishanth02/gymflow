@@ -358,24 +358,24 @@ Cross-module communication is done exclusively through **Spring Application Even
 
 | Dependency                        | Version    | Purpose                                     |
 | --------------------------------- | ---------- | ------------------------------------------- |
-| Spring Boot Starter               | 3.3.x      | Web, JPA, Security, Actuator, Validation    |
-| Java                              | 21         | Virtual threads, records, pattern matching   |
-| PostgreSQL Driver                 | 42.7.x     | JDBC driver                                 |
-| Flyway                            | 10.x       | Schema migrations                           |
+| Spring Boot Starter               | 4.0.x      | Web, JPA, Security, Actuator, Validation, API versioning support |
+| Java                              | 25         | Current JVM baseline for modern language and runtime capabilities |
+| PostgreSQL Driver                 | 42.7.7     | JDBC driver                                 |
+| Flyway                            | 11.8.2     | Schema migrations                           |
 | Spring Security OAuth2 Resource   | (Boot)     | JWT validation for WorkOS OIDC              |
 | Spring Kafka                      | (Boot)     | Kafka producer/consumer                     |
 | Jackson                           | (Boot)     | JSON serialization (ISO 8601 timestamps)    |
-| SpringDoc OpenAPI                 | 2.6.x      | Swagger UI + OpenAPI 3.1                    |
-| MapStruct                         | 1.6.x      | DTO ↔ Entity mapping                        |
-| Lombok                            | 1.18.x     | Boilerplate reduction (optional)            |
+| SpringDoc OpenAPI                 | 2.8.x      | Swagger UI + OpenAPI 3.1                    |
+| MapStruct                         | 1.6.3      | DTO ↔ Entity mapping                        |
+| Lombok                            | 1.18.38    | Boilerplate reduction (optional)            |
 | JUnit 5                           | (Boot)     | Testing                                     |
 | Mockito                           | (Boot)     | Mocking                                     |
-| Testcontainers                    | 1.20.x     | Integration tests with real PostgreSQL       |
-| ShedLock                          | 5.x        | Distributed scheduler lock                  |
-| MinIO SDK                         | 8.5.x      | S3-compatible file storage client            |
-| Apache PDFBox                     | 3.x        | PDF generation                              |
-| Apache POI                        | 5.x        | Excel generation                            |
-| Bucket4j                          | 8.x        | Rate limiting                               |
+| Testcontainers                    | 2.0.4      | Integration tests with real PostgreSQL       |
+| ShedLock                          | 6.6.0      | Distributed scheduler lock                  |
+| MinIO SDK                         | 8.5.17     | S3-compatible file storage client            |
+| Apache PDFBox                     | 3.0.7      | PDF generation                              |
+| Apache POI                        | 5.5.1      | Excel generation                            |
+| Bucket4j                          | 8.10.1     | Rate limiting                               |
 
 ### 2.3 Module Internal Structure
 
@@ -452,9 +452,9 @@ modules/{name}/src/main/java/in/gymflow/module/{name}/
 | Profile     | Purpose                          | Database                       | Kafka          |
 | ----------- | -------------------------------- | ------------------------------ | -------------- |
 | `local`     | Developer machine                | Docker Compose PostgreSQL      | Docker Compose |
-| `dev`       | Azure dev environment            | Azure Managed PostgreSQL       | Strimzi        |
-| `staging`   | Pre-production QA                | Azure Managed PostgreSQL       | Strimzi        |
-| `prod`      | Production                       | Azure Managed PostgreSQL (HA)  | Strimzi        |
+| `dev`       | Azure dev environment            | Azure Managed PostgreSQL       | Hosted Kafka or managed-equivalent deployment |
+| `staging`   | Pre-production QA                | Azure Managed PostgreSQL       | Hosted Kafka or managed-equivalent deployment |
+| `prod`      | Production                       | Azure Managed PostgreSQL (HA)  | Hosted Kafka or managed-equivalent deployment |
 | `test`      | JUnit / Testcontainers           | Testcontainers PostgreSQL      | Embedded       |
 
 ### 2.6 Application Configuration (`application.yml`)
@@ -524,22 +524,22 @@ springdoc:
 
 | Package                    | Version  | Purpose                            |
 | -------------------------- | -------- | ---------------------------------- |
-| React                      | 19.x     | UI framework                       |
-| Vite                       | 6.x      | Build tool + dev server            |
-| TypeScript                 | 5.x      | Type safety                        |
-| TanStack Router            | latest   | Type-safe file-based routing       |
-| TanStack Query             | v5       | Server state, caching, mutations   |
-| Zustand                    | 5.x      | Client-side UI state               |
-| Tailwind CSS               | v4       | Utility-first styling              |
-| shadcn/ui                  | latest   | Component library (copy-paste)     |
-| Radix UI                   | latest   | Accessible primitive components    |
-| React Hook Form            | 7.x      | Form state management              |
-| Zod                        | 3.x      | Schema validation                  |
-| Axios                      | 1.x      | HTTP client                        |
-| Recharts                   | 2.x      | Charts (dashboard)                 |
-| Vitest                     | 2.x      | Unit/component tests               |
-| React Testing Library      | 16.x     | Component testing utilities        |
-| Playwright                 | latest   | E2E tests (added later)            |
+| React                      | 19.2.x   | UI framework                       |
+| Vite                       | 8.0.x    | Build tool + dev server            |
+| TypeScript                 | 6.0.x    | Type safety                        |
+| TanStack Router            | 1.168.x  | Type-safe routing                  |
+| TanStack Query             | 5.99.x   | Server state, caching, mutations   |
+| Zustand                    | 5.0.x    | Client-side UI state               |
+| Tailwind CSS               | 4.2.x    | Utility-first styling              |
+| shadcn/ui                  | current  | Component library (copy-paste)     |
+| Radix UI                   | current  | Accessible primitive components    |
+| React Hook Form            | 7.72.x   | Form state management              |
+| Zod                        | 4.3.x    | Schema validation                  |
+| Axios                      | 1.15.x   | HTTP client                        |
+| Recharts                   | 3.8.x    | Charts (dashboard)                 |
+| Vitest                     | 4.1.x    | Unit/component tests               |
+| React Testing Library      | 16.3.x   | Component testing utilities        |
+| Playwright                 | 1.59.x   | E2E tests (added later)            |
 
 ### 3.2 Feature Folder Structure
 
@@ -686,7 +686,7 @@ name: gymflow
 services:
   # ─── PostgreSQL ────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: gymflow-postgres
     ports:
       - "5432:5432"
@@ -720,7 +720,7 @@ services:
 
   # ─── Apache Kafka (KRaft single-node) ─────────────────────
   kafka:
-    image: bitnami/kafka:3.7
+    image: bitnami/kafka:4.0
     container_name: gymflow-kafka
     ports:
       - "9092:9092"
@@ -746,7 +746,7 @@ services:
 
   # ─── MinIO (S3-compatible storage) ─────────────────────────
   minio:
-    image: minio/minio:latest
+    image: minio/minio:RELEASE.2026-01-24T00-00-00Z
     container_name: gymflow-minio
     ports:
       - "9000:9000"     # S3 API
@@ -765,7 +765,7 @@ services:
 
   # ─── HashiCorp Vault (dev mode) ───────────────────────────
   vault:
-    image: hashicorp/vault:1.17
+    image: hashicorp/vault:1.21.4
     container_name: gymflow-vault
     ports:
       - "8200:8200"
@@ -782,7 +782,7 @@ services:
 
   # ─── Kafka UI (optional, dev convenience) ──────────────────
   kafka-ui:
-    image: provectuslabs/kafka-ui:latest
+    image: provectuslabs/kafka-ui:v0.7.2
     container_name: gymflow-kafka-ui
     ports:
       - "8090:8080"
@@ -797,7 +797,7 @@ services:
 
   # ─── Mailpit (local email testing) ─────────────────────────
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.26
     container_name: gymflow-mailpit
     ports:
       - "8025:8025"     # Web UI
@@ -868,10 +868,10 @@ docker compose -f infra/compose/docker-compose.yml logs -f kafka
 
 ```dockerfile
 # infra/docker/backend.Dockerfile
-# Multi-stage build for Spring Boot + Java 21
+# Multi-stage build for Spring Boot + Java 25
 
 # ── Stage 1: Build ───────────────────────────────────────────
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /app
 
 # Cache Maven dependencies
@@ -899,7 +899,7 @@ COPY backend/ ./
 RUN mvn package -DskipTests -B
 
 # ── Stage 2: Runtime ─────────────────────────────────────────
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 WORKDIR /app
 
 RUN addgroup -S gymflow && adduser -S gymflow -G gymflow
@@ -912,7 +912,6 @@ EXPOSE 8080
 ENTRYPOINT ["java", \
   "-XX:+UseZGC", \
   "-XX:MaxRAMPercentage=75.0", \
-  "--enable-preview", \
   "-jar", "app.jar"]
 ```
 
@@ -1417,7 +1416,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_DB: gymflow_test
           POSTGRES_USER: gymflow
@@ -1433,10 +1432,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: 'temurin'
           cache: maven
 
@@ -1535,7 +1534,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Lint OpenAPI spec
-        uses: stoplightio/spectral-action@latest
+        uses: stoplightio/spectral-action@v0.14.0
         with:
           file_glob: contracts/openapi/*.yaml
 ```
@@ -1591,10 +1590,10 @@ infra/compose/minio_data/
 
 | Tool         | Version | Purpose                          |
 | ------------ | ------- | -------------------------------- |
-| Docker       | 24+     | Infrastructure services          |
-| Java JDK     | 21      | Backend                          |
+| Docker       | 28+     | Infrastructure services          |
+| Java JDK     | 25      | Backend                          |
 | Maven        | 3.9+    | Backend build (or use `./mvnw`)  |
-| Node.js      | 22 LTS  | Frontend                         |
+| Node.js      | 22.12+  | Frontend                         |
 | npm           | 10+    | Frontend package manager         |
 | Git          | 2.40+   | Source control                   |
 
@@ -1675,7 +1674,7 @@ Sprint 0 is the pre-Sprint 1 engineering setup. All items below should be comple
 | 8  | Frontend state                       | TanStack Query (server) + Zustand (client)| Separation of concerns, minimal boilerplate             |
 | 9  | UI component library                 | shadcn/ui (copy-paste)                   | Full ownership, accessible, no runtime CSS-in-JS          |
 | 10 | Routing                              | TanStack Router (file-based)             | Type-safe, code splitting, search params                  |
-| 11 | Java version                         | 21 LTS                                   | Virtual threads, records, pattern matching                |
+| 11 | Java version                         | 25 LTS                                   | Current runtime baseline and latest stable JVM capabilities |
 | 12 | Container runtime for infra          | Docker Compose (local)                   | Standard, simple, matches prod service topology           |
 | 13 | Placeholder modules                  | `package-info.java` only                 | Reserve namespace, add feature code when sprint arrives   |
 | 14 | Initial feature modules              | gym, identity, member                    | Minimum viable for Sprint 1-2 deliverables                |
@@ -1689,7 +1688,7 @@ These items are deferred to later sprints or separate planning documents:
 
 - WorkOS OAuth2/OIDC detailed integration (Sprint 1 task)
 - Razorpay integration and webhook handling (Sprint 5-6)
-- Kubernetes / AKS / Terraform setup (Sprint 1-2, separate infra plan)
+- Kubernetes / Terraform setup (explicitly deferred beyond the planned Docker-first roadmap unless scale later justifies it)
 - Production deployment pipeline (after dev environment is stable)
 - PWA / service worker configuration (Sprint 9-10)
 - WebSocket / STOMP real-time setup (Sprint 9-10)
