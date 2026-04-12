@@ -147,4 +147,29 @@ class MemberAuthorizationTests {
 		assertThat(this.memberAuthorization.canUpdateMembers()).isTrue();
 	}
 
+	@Test
+	void importAuthorizationExcludesStaffRole() {
+		UUID organizationId = UUID.randomUUID();
+		UUID userAccountId = UUID.randomUUID();
+		this.securityProperties.setAuthenticationEnabled(true);
+		this.tenantContextHolder.setCurrentTenant(new TenantContext(organizationId, null));
+		when(this.currentUserAccountResolver.currentUserAccountId()).thenReturn(Optional.of(userAccountId));
+		when(this.entityManager.createNativeQuery(org.mockito.ArgumentMatchers.anyString())).thenReturn(this.query);
+		when(this.query.setParameter("userAccountId", userAccountId)).thenReturn(this.query);
+		when(this.query.setParameter("organizationId", organizationId)).thenReturn(this.query);
+		when(this.query.setParameter(org.mockito.ArgumentMatchers.startsWith("roleCode"), org.mockito.ArgumentMatchers.any()))
+			.thenReturn(this.query);
+		when(this.query.getSingleResult()).thenReturn(1L);
+
+		assertThat(this.memberAuthorization.canImportMembers()).isTrue();
+
+		ArgumentCaptor<String> parameterNameCaptor = ArgumentCaptor.forClass(String.class);
+		ArgumentCaptor<Object> parameterValueCaptor = ArgumentCaptor.forClass(Object.class);
+		verify(this.query, org.mockito.Mockito.atLeast(5))
+			.setParameter(parameterNameCaptor.capture(), parameterValueCaptor.capture());
+		assertThat(parameterNameCaptor.getAllValues()).contains("roleCode0", "roleCode1", "roleCode2");
+		assertThat(parameterValueCaptor.getAllValues()).containsAll(List.of("GYM_OWNER", "MANAGER", "SUPER_ADMIN"));
+		assertThat(parameterValueCaptor.getAllValues()).doesNotContain("STAFF");
+	}
+
 }
