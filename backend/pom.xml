@@ -31,22 +31,22 @@
          ═══════════════════════════════════════════════════════════════ -->
     <modules>
         <!-- Libraries (shared cross-cutting concerns) -->
-        <module>libs/common</module>
-        <module>libs/security</module>
-        <module>libs/tenancy</module>
-        <module>libs/events</module>
-        <module>libs/testing</module>
+<!--        <module>libs/common</module>-->
+<!--        <module>libs/security</module>-->
+<!--        <module>libs/tenancy</module>-->
+<!--        <module>libs/events</module>-->
+<!--        <module>libs/testing</module>-->
 
         <!-- Domain Modules (feature verticals) -->
-        <module>modules/gym</module>
-        <module>modules/identity</module>
-        <module>modules/member</module>
-        <module>modules/trainer</module>
-        <module>modules/booking</module>
-        <module>modules/payment</module>
-        <module>modules/notification</module>
-        <module>modules/analytics</module>
-        <module>modules/crm</module>
+<!--        <module>modules/gym</module>-->
+<!--        <module>modules/identity</module>-->
+<!--        <module>modules/member</module>-->
+<!--        <module>modules/trainer</module>-->
+<!--        <module>modules/booking</module>-->
+<!--        <module>modules/payment</module>-->
+<!--        <module>modules/notification</module>-->
+<!--        <module>modules/analytics</module>-->
+<!--        <module>modules/crm</module>-->
 
         <!-- Deployable Applications -->
         <module>apps/api</module>
