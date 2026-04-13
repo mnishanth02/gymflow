@@ -11,6 +11,7 @@ It covers:
 - starting local infrastructure
 - selecting the correct JDK
 - building the backend
+- running a one-command Flyway migration smoke check
 - running the backend locally
 - validating health and Swagger
 - seeding sample data
@@ -22,6 +23,7 @@ It covers:
 This guide validates the backend work currently implemented in the repository, including:
 
 - Maven multi-module backend build
+- Testcontainers-backed Flyway migration smoke for `apps/api`
 - Spring Boot startup
 - Flyway migrations
 - PostgreSQL connectivity
@@ -326,13 +328,43 @@ To stop infrastructure:
 docker compose -f infra/compose/docker-compose.yml down
 ```
 
-## 11. One-Command Validation Script
+## 11. One-Command Flyway Migration Smoke Check
 
-The guide previously referenced `scripts/validate-backend.ps1`, but that script is not currently present in the repository.
+Use this command when you want a finite, repeatable check that boots the real API application context against ephemeral PostgreSQL and Kafka containers and verifies the M1.3 Flyway migrations applied successfully.
 
-For now, use the manual validation steps in this document.
+From `backend/`:
 
-If a validation script is added later, update this guide with the exact path and verified usage examples.
+```powershell
+./mvnw.cmd -q -pl apps/api -am -Dtest=FlywayMigrationSmokeTests -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+What this command does:
+
+- compiles the API module and required sibling modules
+- starts PostgreSQL 17 and Kafka with Testcontainers
+- boots a full Spring Boot test context without the lightweight `application-test.yaml` exclusions
+- runs Flyway against a fresh PostgreSQL database
+- uses session-level Flyway PostgreSQL locks so the `V013` concurrent index migration can complete on a real database
+- asserts that migrations `013` through `016` applied and created the expected schema objects
+
+Why this is the preferred smoke check:
+
+- it exits on its own
+- it proves the new non-transactional/concurrent Flyway migrations run on real PostgreSQL
+- it can be reused in CI or before opening a PR
+
+Expected result:
+
+```text
+BUILD SUCCESS
+```
+
+If this fails:
+
+- make sure Docker Desktop is running
+- make sure JDK 25 is active for the shell
+- make sure `spring.flyway.postgresql.transactional-lock=false` is still present if the migration set includes `CREATE INDEX CONCURRENTLY`
+- read the failing test output for the exact Flyway migration or container startup failure
 
 ## 12. Repeatable Validation Checklist
 
@@ -341,13 +373,14 @@ Use this quick checklist every time:
 1. Start Docker infra
 2. Set `JAVA_HOME` to JDK 25
 3. Run `./mvnw.cmd verify` from `backend/`
-4. Run `./mvnw.cmd -pl apps/api -am spring-boot:run`
-5. Check `/actuator/health`
-6. Check Swagger UI
-7. Seed sample data if needed
-8. Call `GET /api/v1/gyms`
-9. Call `GET /api/v1/gyms` with `X-Organization-Id`
-10. Stop app and infra cleanly
+4. Run `./mvnw.cmd -q -pl apps/api -am -Dtest=FlywayMigrationSmokeTests -Dsurefire.failIfNoSpecifiedTests=false test`
+5. Run `./mvnw.cmd -pl apps/api -am spring-boot:run`
+6. Check `/actuator/health`
+7. Check Swagger UI
+8. Seed sample data if needed
+9. Call `GET /api/v1/gyms`
+10. Call `GET /api/v1/gyms` with `X-Organization-Id`
+11. Stop app and infra cleanly
 
 ## 13. Recommended Future Updates To This Guide
 
@@ -356,6 +389,7 @@ Update this file whenever any of the following changes:
 - new infrastructure services are required locally
 - auth becomes mandatory for local API validation
 - new seed scripts are added
+- the Flyway/Testcontainers smoke test class or command changes
 - a `POST /api/v1/gyms` endpoint is added
 - module validation expands beyond `gym`
 

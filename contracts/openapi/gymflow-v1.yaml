@@ -34,15 +34,59 @@ paths:
           schema:
             type: string
           description: Search across member code, name, email, and phone number
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/MemberStatus'
+          description: Filter by one or more membership states.
+        - in: query
+          name: createdFrom
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Inclusive lower bound on member createdAt.
+        - in: query
+          name: createdTo
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Exclusive upper bound on member createdAt.
+        - in: query
+          name: tagId
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+          description: Match members assigned any of the provided tag IDs.
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Maximum number of members to return.
+        - in: query
+          name: after
+          required: false
+          schema:
+            type: string
+          description: Opaque keyset cursor for the next page.
       responses:
         '200':
-          description: Member list
+          description: Paginated member list
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MemberSummary'
+                $ref: '#/components/schemas/MemberSearchPageResponse'
         '400':
           description: Missing or invalid organization tenant scope
     post:
@@ -139,6 +183,265 @@ paths:
           description: Missing or invalid organization tenant scope
         '404':
           description: Member not found
+  /api/v1/members/bulk-actions:
+    post:
+      operationId: bulkMemberAction
+      summary: Execute a bulk member action
+      tags:
+        - Member
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdHeader'
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Unique key to ensure idempotent bulk member actions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkMemberActionRequest'
+      responses:
+        '200':
+          description: Bulk action completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkMemberActionResponse'
+        '400':
+          description: Invalid request payload or member/tag selection
+        '403':
+          description: Current user cannot be resolved for the bulk action
+        '409':
+          description: Idempotency key already used with a different request
+  /api/v1/member-tags:
+    get:
+      operationId: listMemberTags
+      summary: List member tags for the organization
+      tags:
+        - Member Tag
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdHeader'
+        - in: query
+          name: includeArchived
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Include archived tags in the response.
+      responses:
+        '200':
+          description: Member tag list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberTag'
+        '400':
+          description: Missing or invalid organization tenant scope
+    post:
+      operationId: createMemberTag
+      summary: Create a member tag
+      tags:
+        - Member Tag
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMemberTagRequest'
+      responses:
+        '201':
+          description: Member tag created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberTag'
+        '400':
+          description: Invalid request or missing organization tenant scope
+        '409':
+          description: Tag already exists in the organization
+  /api/v1/member-tags/{tagId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - in: path
+        name: tagId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateMemberTag
+      summary: Rename or archive a member tag
+      tags:
+        - Member Tag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberTagRequest'
+      responses:
+        '200':
+          description: Member tag updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberTag'
+        '400':
+          description: Invalid request or missing organization tenant scope
+        '404':
+          description: Member tag not found
+        '409':
+          description: Tag already exists in the organization
+  /api/v1/members/{memberId}/tags:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - $ref: '#/components/parameters/MemberIdPathParam'
+    post:
+      operationId: assignMemberTag
+      summary: Assign a tag to one member
+      tags:
+        - Member Tag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignMemberTagRequest'
+      responses:
+        '204':
+          description: Member tag assigned
+        '400':
+          description: Invalid request or missing organization tenant scope
+        '404':
+          description: Member or tag not found
+        '409':
+          description: Archived tags cannot be assigned
+  /api/v1/members/{memberId}/tags/{tagId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - $ref: '#/components/parameters/MemberIdPathParam'
+      - in: path
+        name: tagId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: removeMemberTag
+      summary: Remove a tag from one member
+      tags:
+        - Member Tag
+      responses:
+        '204':
+          description: Member tag removed
+        '400':
+          description: Missing or invalid organization tenant scope
+        '404':
+          description: Member or tag not found
+  /api/v1/member-search-presets:
+    get:
+      operationId: listMemberSearchPresets
+      summary: List member search presets for the current user
+      tags:
+        - Member Search Preset
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdHeader'
+      responses:
+        '200':
+          description: Member search preset list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberSearchPresetResponse'
+        '400':
+          description: Missing or invalid organization tenant scope
+        '403':
+          description: Current user cannot be resolved for preset ownership
+    post:
+      operationId: createMemberSearchPreset
+      summary: Create a member search preset
+      tags:
+        - Member Search Preset
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMemberSearchPresetRequest'
+      responses:
+        '201':
+          description: Member search preset created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberSearchPresetResponse'
+        '400':
+          description: Invalid request or missing organization tenant scope
+        '403':
+          description: Current user cannot be resolved for preset ownership
+        '409':
+          description: Preset already exists for the current user
+  /api/v1/member-search-presets/{presetId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdHeader'
+      - in: path
+        name: presetId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateMemberSearchPreset
+      summary: Replace a member search preset
+      tags:
+        - Member Search Preset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberSearchPresetRequest'
+      responses:
+        '200':
+          description: Member search preset updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberSearchPresetResponse'
+        '400':
+          description: Invalid request or missing organization tenant scope
+        '403':
+          description: Current user cannot be resolved for preset ownership
+        '404':
+          description: Preset not found
+        '409':
+          description: Preset already exists for the current user
+    delete:
+      operationId: deleteMemberSearchPreset
+      summary: Delete a member search preset
+      tags:
+        - Member Search Preset
+      responses:
+        '204':
+          description: Member search preset deleted
+        '400':
+          description: Missing or invalid organization tenant scope
+        '403':
+          description: Current user cannot be resolved for preset ownership
+        '404':
+          description: Preset not found
   /api/v1/members/import:
     get:
       operationId: listMemberImportHistory
@@ -382,6 +685,7 @@ components:
         - phoneNumber
         - status
         - createdAt
+        - tags
       properties:
         id:
           type: string
@@ -397,26 +701,239 @@ components:
         phoneNumber:
           type: string
         status:
-          type: string
-          enum: [ACTIVE, PAUSED, EXPIRED, SUSPENDED, CANCELLED]
+          $ref: '#/components/schemas/MemberStatus'
         createdAt:
           type: string
           format: date-time
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberTagSummary'
     MemberProfile:
+      type: object
+      required:
+        - id
+        - organizationId
+        - memberCode
+        - fullName
+        - phoneNumber
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        memberCode:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        phoneNumber:
+          type: string
+        status:
+          $ref: '#/components/schemas/MemberStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      description: Public member profile. Raw check-in identity is intentionally not exposed; QR artifacts are retrieved from the dedicated QR endpoint.
+    MemberSearchPageResponse:
+      type: object
+      required:
+        - members
+        - pageInfo
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberSummary'
+        pageInfo:
+          $ref: '#/components/schemas/CursorPageInfo'
+    MemberStatus:
+      type: string
+      enum: [ACTIVE, PAUSED, EXPIRED, SUSPENDED, CANCELLED]
+    MemberTagSummary:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    MemberTag:
       allOf:
-        - $ref: '#/components/schemas/MemberSummary'
+        - $ref: '#/components/schemas/MemberTagSummary'
         - type: object
           required:
-            - organizationId
+            - createdAt
             - updatedAt
           properties:
-            organizationId:
+            archivedAt:
               type: string
-              format: uuid
+              format: date-time
+              nullable: true
+            createdAt:
+              type: string
+              format: date-time
             updatedAt:
               type: string
               format: date-time
-      description: Public member profile. Raw check-in identity is intentionally not exposed; QR artifacts are retrieved from the dedicated QR endpoint.
+    CreateMemberTagRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+    UpdateMemberTagRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        archived:
+          type: boolean
+    AssignMemberTagRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - tagId
+      properties:
+        tagId:
+          type: string
+          format: uuid
+    MemberSearchPresetFilters:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+      properties:
+        schemaVersion:
+          type: integer
+          enum: [1]
+        q:
+          anyOf:
+            - type: string
+            - type: 'null'
+        status:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberStatus'
+        createdFrom:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        createdTo:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        tagId:
+          type: array
+          items:
+            type: string
+            format: uuid
+    CreateMemberSearchPresetRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - filters
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        filters:
+          $ref: '#/components/schemas/MemberSearchPresetFilters'
+    UpdateMemberSearchPresetRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - filters
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        filters:
+          $ref: '#/components/schemas/MemberSearchPresetFilters'
+    MemberSearchPresetResponse:
+      type: object
+      required:
+        - id
+        - name
+        - filters
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        filters:
+          $ref: '#/components/schemas/MemberSearchPresetFilters'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    BulkMemberActionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - memberIds
+        - action
+        - tagId
+      properties:
+        memberIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        action:
+          type: string
+          enum: [ASSIGN_TAG, REMOVE_TAG]
+        tagId:
+          type: string
+          format: uuid
+    BulkMemberActionResponse:
+      type: object
+      required:
+        - action
+        - requestedCount
+        - affectedCount
+      properties:
+        action:
+          type: string
+          enum: [ASSIGN_TAG, REMOVE_TAG]
+        requestedCount:
+          type: integer
+        affectedCount:
+          type: integer
     InitiateMemberImportRequest:
       type: object
       required:

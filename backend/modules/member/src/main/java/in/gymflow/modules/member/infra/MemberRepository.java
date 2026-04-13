@@ -72,6 +72,8 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 
 	List<Member> findAllByOrganizationIdOrderByCreatedAtDesc(UUID organizationId);
 
+	List<Member> findAllByOrganizationIdAndIdIn(UUID organizationId, java.util.Collection<UUID> ids);
+
 	Optional<Member> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

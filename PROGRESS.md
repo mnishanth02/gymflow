@@ -2,7 +2,7 @@
 goal: Track implemented GymFlow backend features and supporting implementation work
 version: 1.0
 date_created: 2026-04-12
-last_updated: 2026-04-12
+last_updated: 2026-04-13
 owner: GymFlow engineering
 tags: [feature, process, tracking, backend, frontend]
 ---
@@ -61,6 +61,20 @@ This root-level `PROGRESS.md` file is the single implementation tracker for work
 | ---- | ----------- | --------- | ---- |
 | TASK-011 | Enforce organization-scoped operator-role checks on member APIs using existing `role_assignments` data; trainer-assigned and member-self RBAC remain pending richer authorization primitives. | ✅ | 2026-04-12 |
 
+### Implementation Phase 5
+
+- **GOAL-005**: Deliver M1.3 member search, filtering, tagging, presets, and safe bulk actions in the backend.
+
+| Task | Description | Completed | Date |
+| ---- | ----------- | --------- | ---- |
+| TASK-012 | Replace the raw `GET /api/v1/members` array response with a paginated search envelope backed by `MemberSearchCriteria`, `MemberSearchRepository`, and cursor-based pagination. | ✅ | 2026-04-13 |
+| TASK-013 | Add Flyway migrations `V013__create_member_tags_and_assignments.sql`, `V014__create_member_search_presets.sql`, `V015__create_member_bulk_actions.sql`, and `V016__add_member_search_indexes.sql` for tags, presets, bulk-action idempotency, and search indexes. | ✅ | 2026-04-13 |
+| TASK-014 | Implement member tag catalog, assignment, and archival APIs under `backend/modules/member/src/main/java/in/gymflow/modules/member/api/MemberTagController.java` with audit logging and dedicated tag-management authorization. | ✅ | 2026-04-13 |
+| TASK-015 | Implement per-user member search preset CRUD APIs and persistence under `backend/modules/member/src/main/java/in/gymflow/modules/member/api/MemberSearchPresetController.java`. | ✅ | 2026-04-13 |
+| TASK-016 | Implement synchronous, idempotent bulk member tag actions on `/api/v1/members/bulk-actions` with explicit member selection and all-or-nothing validation. | ✅ | 2026-04-13 |
+| TASK-017 | Extend `contracts/openapi/gymflow-v1.yaml` with M1.3 search, tag, preset, and bulk-action contracts. | ✅ | 2026-04-13 |
+| TASK-018 | Add member-module tests covering search criteria, controller contract changes, new controllers, bulk-action command validation, and updated authorization hooks. | ✅ | 2026-04-13 |
+
 ## 3. Alternatives
 
 - **ALT-001**: Track every file-level change individually. Rejected because it creates noise from IDE/config churn and obscures product progress.
@@ -84,6 +98,9 @@ This root-level `PROGRESS.md` file is the single implementation tracker for work
 - **FILE-008**: `backend/pom.xml` and `backend/apps/api/pom.xml` — module composition updates.
 - **FILE-009**: `backend/modules/member/src/main/java/in/gymflow/modules/member/api/MemberAuthorization.java` — organization-scoped member endpoint RBAC hooks.
 - **FILE-010**: `backend/modules/member/src/test/java/in/gymflow/modules/member/api/MemberAuthorizationTests.java` — member authorization coverage.
+- **FILE-011**: `backend/apps/api/src/main/resources/db/migration/V013__create_member_tags_and_assignments.sql` through `V016__add_member_search_indexes.sql` — M1.3 member search/filtering schema and performance migrations.
+- **FILE-012**: `backend/modules/member/src/main/java/in/gymflow/modules/member/api/MemberTagController.java` and `MemberSearchPresetController.java` — new member tag and preset API surfaces.
+- **FILE-013**: `backend/modules/member/src/main/java/in/gymflow/modules/member/application/MemberSearchCriteria.java`, `MemberSearchPage.java`, and `BulkMemberActionService.java` — M1.3 search and bulk-action application logic.
 
 ## 6. Testing
 
@@ -91,12 +108,16 @@ This root-level `PROGRESS.md` file is the single implementation tracker for work
 - **TEST-002**: Service behavior tests in `backend/modules/member/src/test/java/in/gymflow/modules/member/application/CreateMemberServiceTests.java`.
 - **TEST-003**: Maven verify flow for the multi-module backend once Docker and Testcontainers are available.
 - **TEST-004**: Member authorization and security annotation tests in `backend/modules/member/src/test/java/in/gymflow/modules/member/api/MemberAuthorizationTests.java` and `MemberControllerSecurityAnnotationsTests.java`.
+- **TEST-005**: Search criteria and list-service coverage in `backend/modules/member/src/test/java/in/gymflow/modules/member/application/MemberSearchCriteriaTests.java` and `ListMembersServiceTests.java`.
+- **TEST-006**: Member tag and preset controller coverage in `backend/modules/member/src/test/java/in/gymflow/modules/member/api/MemberTagControllerTests.java` and `MemberSearchPresetControllerTests.java`.
+- **TEST-007**: Bulk action validation coverage in `backend/modules/member/src/test/java/in/gymflow/modules/member/application/BulkMemberActionCommandTests.java`.
 
 ## 7. Risks & Assumptions
 
 - **RISK-001**: Tracking still depends on humans or agents grouping work into implementation slices; borderline docs/config changes may need policy tuning.
-- **RISK-002**: The member module currently establishes a foundation only; wider lifecycle workflows beyond create/list/get are not yet tracked as implemented.
-- **RISK-003**: Member APIs can now enforce only organization-scoped operator roles from `role_assignments`; gym-scoped trainer/member-self authorization still needs explicit scope linkage before release-complete RBAC exists.
+- **RISK-002**: Saved presets and bulk actions now exist in code, but they still require a resolved `user_account_id`; in auth-disabled environments they correctly reject writes rather than fabricating ownership or actor identity.
+- **RISK-003**: Member APIs still enforce only organization-scoped operator roles from `role_assignments`; gym-scoped trainer/member-self authorization still needs explicit scope linkage before release-complete RBAC exists.
+- **RISK-004**: Search indexing is implemented, but p95 latency still depends on representative production-like datasets and environment-level measurement.
 - **ASSUMPTION-001**: Build and validation doc changes are implementation-relevant when they directly enable current backend flows.
 - **ASSUMPTION-002**: IDE-local changes such as `.idea/**` and `.vscode/**` are not part of product implementation tracking.
 

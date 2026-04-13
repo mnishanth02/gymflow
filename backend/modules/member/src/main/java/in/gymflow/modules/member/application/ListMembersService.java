@@ -1,60 +1,72 @@
 package in.gymflow.modules.member.application;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
-import in.gymflow.modules.member.infra.MemberRepository;
+import in.gymflow.modules.member.infra.MemberSearchRepository;
+import in.gymflow.modules.member.infra.MemberTagAssignmentRepository;
 import in.gymflow.tenancy.RequiredOrganizationScopeResolver;
 
 @Service
 public class ListMembersService {
 
-	private final MemberRepository memberRepository;
+	private final MemberSearchRepository memberSearchRepository;
+
+	private final MemberTagAssignmentRepository memberTagAssignmentRepository;
 
 	private final RequiredOrganizationScopeResolver requiredOrganizationScopeResolver;
 
 	public ListMembersService(
-			MemberRepository memberRepository,
+			MemberSearchRepository memberSearchRepository,
+			MemberTagAssignmentRepository memberTagAssignmentRepository,
 			RequiredOrganizationScopeResolver requiredOrganizationScopeResolver) {
-		this.memberRepository = memberRepository;
+		this.memberSearchRepository = memberSearchRepository;
+		this.memberTagAssignmentRepository = memberTagAssignmentRepository;
 		this.requiredOrganizationScopeResolver = requiredOrganizationScopeResolver;
 	}
 
 	@Transactional(readOnly = true)
-	public List<MemberSummary> handle(String query) {
-		var organizationId = this.requiredOrganizationScopeResolver.resolve();
-		String trimmedQuery = StringUtils.hasText(query) ? query.trim() : null;
-		var members = StringUtils.hasText(query)
-				? this.memberRepository.searchByOrganizationId(
-						organizationId,
-						this.escapeLikePattern(trimmedQuery),
-						this.normalizePhoneSearchQuery(trimmedQuery))
-				: this.memberRepository.findAllByOrganizationIdOrderByCreatedAtDesc(organizationId);
+	public MemberSearchPage handle(MemberSearchCriteria criteria) {
+		UUID organizationId = this.requiredOrganizationScopeResolver.resolve();
+		var searchResult = this.memberSearchRepository.search(organizationId, criteria);
 
-		return members.stream()
-			.map(MemberViewMapper::toSummary)
+		Map<UUID, List<MemberTagSummary>> tagsByMemberId = this.loadTagsByMemberId(organizationId, searchResult.members());
+
+		List<MemberSummary> members = searchResult.members().stream()
+			.map(member -> MemberViewMapper.toSummary(
+					member,
+					tagsByMemberId.getOrDefault(member.getId(), List.of())))
 			.toList();
+
+		return new MemberSearchPage(
+				members,
+				new MemberSearchPage.PageInfo(searchResult.hasNextPage(), searchResult.endCursor()));
 	}
 
-	private String normalizePhoneSearchQuery(String query) {
-		if (!StringUtils.hasText(query)) {
-			return null;
+	private Map<UUID, List<MemberTagSummary>> loadTagsByMemberId(UUID organizationId, List<in.gymflow.modules.member.domain.Member> members) {
+		Map<UUID, List<MemberTagSummary>> tagsByMemberId = new LinkedHashMap<>();
+		if (members.isEmpty()) {
+			return tagsByMemberId;
 		}
-		String digitsOnly = query.replaceAll("\\D", "");
-		if (!StringUtils.hasText(digitsOnly)) {
-			return null;
-		}
-		return query.startsWith("+") ? "+" + digitsOnly : digitsOnly;
-	}
 
-	private String escapeLikePattern(String query) {
-		return query
-			.replace("\\", "\\\\")
-			.replace("%", "\\%")
-			.replace("_", "\\_");
+		List<UUID> memberIds = members.stream()
+			.map(in.gymflow.modules.member.domain.Member::getId)
+			.toList();
+		memberIds.forEach(memberId -> tagsByMemberId.put(memberId, new ArrayList<>()));
+
+		this.memberTagAssignmentRepository.findAllWithTagByOrganizationIdAndMemberIds(organizationId, memberIds)
+			.forEach(assignment -> tagsByMemberId.computeIfAbsent(assignment.getMember().getId(), ignored -> new ArrayList<>())
+				.add(new MemberTagSummary(
+						assignment.getTag().getId(),
+						assignment.getTag().getName())));
+
+		return tagsByMemberId;
 	}
 
 }
