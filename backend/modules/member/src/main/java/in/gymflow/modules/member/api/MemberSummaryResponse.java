@@ -1,6 +1,7 @@
 package in.gymflow.modules.member.api;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import in.gymflow.modules.member.application.MemberSummary;
@@ -13,7 +14,8 @@ public record MemberSummaryResponse(
 		String email,
 		String phoneNumber,
 		MemberStatus status,
-		Instant createdAt) {
+		Instant createdAt,
+		List<MemberTagResponse> tags) {
 
 	public static MemberSummaryResponse from(MemberSummary summary) {
 		return new MemberSummaryResponse(
@@ -23,7 +25,15 @@ public record MemberSummaryResponse(
 				summary.email(),
 				summary.phoneNumber(),
 				summary.status(),
-				summary.createdAt());
+				summary.createdAt(),
+				summary.tags().stream()
+					.map(tag -> new MemberTagResponse(tag.id(), tag.name()))
+					.toList());
+	}
+
+	public record MemberTagResponse(
+			UUID id,
+			String name) {
 	}
 
 }

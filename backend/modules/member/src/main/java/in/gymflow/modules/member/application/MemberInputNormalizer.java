@@ -78,4 +78,18 @@ final class MemberInputNormalizer {
 		return phoneNumber.trim().startsWith("+") ? "+" + digitsOnly : digitsOnly;
 	}
 
+	static String normalizeTagName(String tagName) {
+		if (!StringUtils.hasText(tagName)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag name is required");
+		}
+		return tagName.trim().replaceAll("\\s+", " ");
+	}
+
+	static String normalizePresetName(String presetName) {
+		if (!StringUtils.hasText(presetName)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Preset name is required");
+		}
+		return presetName.trim().replaceAll("\\s+", " ");
+	}
+
 }

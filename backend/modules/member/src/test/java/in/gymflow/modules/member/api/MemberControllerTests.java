@@ -28,13 +28,18 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 import in.gymflow.modules.member.application.CreateMemberService;
+import in.gymflow.modules.member.application.BulkMemberActionService;
 import in.gymflow.modules.member.application.GetMemberProfileService;
 import in.gymflow.modules.member.application.GetMemberQrCodeService;
 import in.gymflow.modules.member.application.ListMembersService;
+import in.gymflow.modules.member.application.MemberSearchCriteria;
+import in.gymflow.modules.member.application.MemberSearchPage;
 import in.gymflow.modules.member.application.MemberProfile;
 import in.gymflow.modules.member.application.MemberSummary;
+import in.gymflow.modules.member.application.MemberTagSummary;
 import in.gymflow.modules.member.application.ReplaceMemberPhotoService;
 import in.gymflow.modules.member.application.UpdateMemberService;
+import in.gymflow.modules.member.domain.BulkMemberActionType;
 import in.gymflow.modules.member.domain.MemberStatus;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,6 +63,9 @@ class MemberControllerTests {
 	@Mock
 	private GetMemberQrCodeService getMemberQrCodeService;
 
+	@Mock
+	private BulkMemberActionService bulkMemberActionService;
+
 	private MemberController memberController;
 
 	private Validator validator;
@@ -70,7 +78,8 @@ class MemberControllerTests {
 				this.getMemberProfileService,
 				this.updateMemberService,
 				this.replaceMemberPhotoService,
-				this.getMemberQrCodeService);
+				this.getMemberQrCodeService,
+				this.bulkMemberActionService);
 		this.validator = Validation.buildDefaultValidatorFactory().getValidator();
 	}
 
@@ -176,22 +185,54 @@ class MemberControllerTests {
 	@Test
 	void listsMembersForTheCurrentQuery() {
 		UUID memberId = UUID.fromString("8b2367b2-9202-4c1b-bb7d-77a36d8f64df");
+		UUID tagId = UUID.fromString("f57f55d6-36ef-4a8d-b3d2-5a78ee2fa6cf");
 		Instant createdAt = Instant.parse("2026-04-12T09:30:00Z");
-		when(this.listMembersService.handle(eq("jane"))).thenReturn(List.of(new MemberSummary(
+		when(this.listMembersService.handle(any(MemberSearchCriteria.class))).thenReturn(new MemberSearchPage(
+				List.of(new MemberSummary(
 				memberId,
 				"MBR-1A2B3C4D",
 				"Jane Doe",
 				"jane@example.com",
 				"+919876543210",
 				MemberStatus.ACTIVE,
-				createdAt)));
+				createdAt,
+				List.of(new MemberTagSummary(tagId, "vip")))),
+				new MemberSearchPage.PageInfo(true, "cursor-1")));
 
-		List<MemberSummaryResponse> response = this.memberController.listMembers("jane");
+		MemberSearchPageResponse response = this.memberController.listMembers(
+				"jane",
+				List.of(MemberStatus.ACTIVE),
+				null,
+				null,
+				List.of(tagId),
+				20,
+				null);
 
-		assertThat(response).hasSize(1);
-		assertThat(response.getFirst().id()).isEqualTo(memberId);
-		assertThat(response.getFirst().fullName()).isEqualTo("Jane Doe");
-		assertThat(response.getFirst().status()).isEqualTo(MemberStatus.ACTIVE);
+		assertThat(response.members()).hasSize(1);
+		assertThat(response.members().getFirst().id()).isEqualTo(memberId);
+		assertThat(response.members().getFirst().fullName()).isEqualTo("Jane Doe");
+		assertThat(response.members().getFirst().status()).isEqualTo(MemberStatus.ACTIVE);
+		assertThat(response.members().getFirst().tags())
+			.containsExactly(new MemberSummaryResponse.MemberTagResponse(tagId, "vip"));
+		assertThat(response.pageInfo().hasNextPage()).isTrue();
+		assertThat(response.pageInfo().endCursor()).isEqualTo("cursor-1");
+	}
+
+	@Test
+	void executesBulkMemberAction() {
+		when(this.bulkMemberActionService.handle(any(), eq(UUID.fromString("58ce4f08-9611-48bf-9bcb-d4bf15d17eb0"))))
+			.thenReturn(new BulkMemberActionResponse(BulkMemberActionType.ASSIGN_TAG, 2, 2));
+
+		BulkMemberActionResponse response = this.memberController.bulkMemberAction(
+				new BulkMemberActionRequest(
+						List.of(UUID.randomUUID(), UUID.randomUUID()),
+						BulkMemberActionType.ASSIGN_TAG,
+						UUID.randomUUID()),
+				UUID.fromString("58ce4f08-9611-48bf-9bcb-d4bf15d17eb0"));
+
+		assertThat(response.action()).isEqualTo(BulkMemberActionType.ASSIGN_TAG);
+		assertThat(response.requestedCount()).isEqualTo(2);
+		assertThat(response.affectedCount()).isEqualTo(2);
 	}
 
 	@Test
@@ -204,6 +245,21 @@ class MemberControllerTests {
 			.collect(java.util.stream.Collectors.toSet());
 
 		assertThat(invalidFields).containsExactlyInAnyOrder("fullName", "email", "phoneNumber");
+	}
+
+	@Test
+	void validatesBulkMemberActionRequestConstraints() {
+		BulkMemberActionRequest request = new BulkMemberActionRequest(
+				List.of(UUID.randomUUID()),
+				BulkMemberActionType.ASSIGN_TAG,
+				null);
+
+		Set<String> invalidFields = this.validator.validate(request)
+			.stream()
+			.map(violation -> violation.getPropertyPath().toString())
+			.collect(java.util.stream.Collectors.toSet());
+
+		assertThat(invalidFields).contains("tagId");
 	}
 
 }
