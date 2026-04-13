@@ -30,7 +30,8 @@ public class JpaMemberSearchRepository implements MemberSearchRepository {
 			queryBuilder.append("""
 					 and (
 						lower(member.fullName) like lower(concat('%', :query, '%')) escape '\\'
-						or lower(coalesce(member.email, '')) like lower(concat('%', :query, '%')) escape '\\'
+						or (member.email is not null
+							and lower(member.email) like lower(concat('%', :query, '%')) escape '\\')
 						or lower(member.memberCode) like lower(concat('%', :query, '%')) escape '\\'
 				""");
 			if (criteria.phoneQuery() != null) {

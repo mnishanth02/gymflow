@@ -824,8 +824,6 @@ components:
       additionalProperties: false
       required:
         - schemaVersion
-        - status
-        - tagId
       properties:
         schemaVersion:
           type: integer
